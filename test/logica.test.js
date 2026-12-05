@@ -838,4 +838,22 @@ describe('Pruebas unitarias de la capa de lógica', () => {
     await expect(guardar('+1 12')).rejects.toThrow('número de cifras válido');
     await expect(guardar('600111222', '+34 6')).rejects.toThrow('WhatsApp español');
   });
+
+  test('73. Error: El registro rechaza un email sin formato o una contraseña vacía, sin crear la cuenta', async () => {
+    await expect(logica.registrarUsuario('no-es-un-correo', '123456')).rejects.toThrow('El email no tiene un formato válido');
+    await expect(logica.registrarUsuario(undefined, '123456')).rejects.toThrow('El email no tiene un formato válido');
+    await expect(logica.registrarUsuario('vacia@example.com', '')).rejects.toThrow('La contraseña es obligatoria');
+    await expect(logica.registrarUsuario('vacia@example.com', undefined)).rejects.toThrow('La contraseña es obligatoria');
+    await expect(logica.registrarUsuario('vacia@example.com', 123456)).rejects.toThrow('La contraseña es obligatoria');
+
+    expect(await datos.buscarPorEmail('no-es-un-correo')).toBeNull();
+    expect(await datos.buscarPorEmail('vacia@example.com')).toBeNull();
+    expect(correo.enviados).toHaveLength(0);
+  });
+
+  test('74. Error: Iniciar sesión sin email o sin contraseña responde como unas credenciales incorrectas', async () => {
+    await registrarYConfirmar('faltan@example.com', '123456');
+    await expect(logica.iniciarSesion('faltan@example.com', undefined)).rejects.toThrow('Credenciales incorrectas');
+    await expect(logica.iniciarSesion(undefined, '123456')).rejects.toThrow('Credenciales incorrectas');
+  });
 });

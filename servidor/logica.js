@@ -395,6 +395,17 @@ async function passwordInutilizable() {
   return bcrypt.hash(crypto.randomBytes(32).toString('hex'), await bcrypt.genSalt(10));
 }
 
+// El registro llega a la API sin pasar por el formulario: el servidor comprueba el correo y la contraseña
+// por su cuenta, en vez de dejar que bcrypt o la base de datos fallen con un error interno
+function validarCredenciales(email, password) {
+  if (typeof email !== 'string' || email.length > LIMITES_PERFIL.emailContacto || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw errorDe('El email no tiene un formato válido', 400);
+  }
+  if (typeof password !== 'string' || password === '') {
+    throw errorDe('La contraseña es obligatoria', 400);
+  }
+}
+
 const logica = {
   configurarCorreo: (adaptador) => {
     correo = adaptador;
@@ -410,6 +421,7 @@ const logica = {
     if (!correo) {
       throw new Error('El servicio de correo no está configurado');
     }
+    validarCredenciales(email, password);
 
     const existe = await datos.buscarPorEmail(email);
     if (existe && existe.estado !== 'eliminado') {
@@ -475,6 +487,11 @@ const logica = {
 
   // Inicio de sesión asíncrono
   iniciarSesion: async (email, password) => {
+    // Sin correo o contraseña de texto la respuesta es la misma que con unos incorrectos
+    if (typeof email !== 'string' || typeof password !== 'string') {
+      throw new Error('Credenciales incorrectas');
+    }
+
     const usuario = await datos.buscarPorEmail(email);
 
     // RN-08: una cuenta eliminada responde igual que una inexistente
