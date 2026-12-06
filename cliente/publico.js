@@ -21,13 +21,17 @@ async function pintarAccesoBarra() {
 // Enlaces de contacto (RF-21)
 const Contacto = {
   telefono: (numero) => `tel:${numero.replace(/[^\d+]/g, '')}`,
-  // wa.me necesita el número con prefijo y sin «+»; los móviles españoles de 9 cifras se completan con 34
+  // wa.me necesita el número con prefijo y sin «+»; solo se añade 34 a los números antiguos de nueve cifras sin prefijo
   whatsapp: (numero) => {
     const cifras = numero.replace(/\D/g, '');
-    return `https://wa.me/${cifras.length === 9 ? `34${cifras}` : cifras}`;
+    const sinPrefijo = !numero.trimStart().startsWith('+');
+    const destino = sinPrefijo && cifras.length === 9 ? '34' + cifras : cifras;
+    return `https://wa.me/${destino}`;
   },
   email: (direccion) => `mailto:${direccion}`
 };
+
+if (typeof module !== 'undefined') module.exports = { Contacto };
 
 // Iniciales de un nombre comercial, para cuando el profesional no tiene logo
 function inicialesDe(nombre) {
