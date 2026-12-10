@@ -316,8 +316,9 @@ module.exports = {
     return buscarUno(`SELECT ${COLUMNAS} FROM usuarios WHERE id = ?`, [id]);
   },
 
+  // COLLATE NOCASE: así también se encuentran las cuentas antiguas guardadas con mayúsculas (#33)
   buscarPorEmail: async (email) => {
-    return buscarUno(`SELECT ${COLUMNAS} FROM usuarios WHERE email = ?`, [email]);
+    return buscarUno(`SELECT ${COLUMNAS} FROM usuarios WHERE email = ? COLLATE NOCASE`, [email]);
   },
 
   buscarPorGoogleId: async (googleId) => {
@@ -362,7 +363,7 @@ module.exports = {
 
   // Borrado físico: solo para deshacer un alta cuyo correo no se pudo enviar
   eliminarPorEmail: async (email) => {
-    await consultar('DELETE FROM usuarios WHERE email = ?', [email]);
+    await consultar('DELETE FROM usuarios WHERE email = ? COLLATE NOCASE', [email]);
   },
 
   obtenerTodos: async () => {

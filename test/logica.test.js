@@ -856,4 +856,37 @@ describe('Pruebas unitarias de la capa de lógica', () => {
     await expect(logica.iniciarSesion('faltan@example.com', undefined)).rejects.toThrow('Credenciales incorrectas');
     await expect(logica.iniciarSesion(undefined, '123456')).rejects.toThrow('Credenciales incorrectas');
   });
+
+  test('75. #33: El email no distingue mayúsculas ni espacios: una sola cuenta y se entra escribiéndolo como sea', async () => {
+    const alta = await logica.registrarUsuario('  Ana@Example.COM ', '123456');
+    expect(alta.email).toBe('ana@example.com');
+    expect(correo.enviados[0].email).toBe('ana@example.com');
+    await logica.confirmarCuenta(correo.ultimoToken());
+
+    await expect(logica.registrarUsuario('ana@example.com', 'otra123')).rejects.toThrow('El usuario ya existe');
+    await expect(logica.registrarUsuario('ANA@EXAMPLE.COM', 'otra123')).rejects.toThrow('El usuario ya existe');
+
+    for (const escrito of ['ana@example.com', 'ANA@example.com', ' Ana@Example.com ']) {
+      const { token } = await logica.iniciarSesion(escrito, '123456');
+      expect((await logica.comprobarSesion(token)).email).toBe('ana@example.com');
+    }
+  });
+
+  test('76. #33: Una cuenta antigua guardada con mayúsculas se sigue encontrando y no se puede duplicar', async () => {
+    await datos.guardar({ email: 'Luis@Example.com', password: 'x', rol: 'profesional', estado: 'activo' });
+    expect((await datos.buscarPorEmail('luis@example.com')).email).toBe('Luis@Example.com');
+    await expect(logica.registrarUsuario('luis@example.com', '123456')).rejects.toThrow('El usuario ya existe');
+  });
+
+  test('77. #33: Con Google, un correo con mayúsculas se vincula a la cuenta que ya existe y no crea otra', async () => {
+    const { usuario } = await crearSesion('marta@gmail.com');
+    const { usuario: conGoogle, actual } = await entrarConGoogle('  Marta@Gmail.COM ', { googleId: 'g-marta' });
+    expect(conGoogle.id).toBe(usuario.id);
+    expect(actual.email).toBe('marta@gmail.com');
+
+    // Una cuenta nueva de Google también se guarda normalizada
+    const { usuario: nuevo } = await entrarConGoogle('Nuevo.Usuario@Gmail.com', { googleId: 'g-nuevo' });
+    expect(nuevo.email).toBe('nuevo.usuario@gmail.com');
+    expect(await logica.listarUsuarios()).toHaveLength(2);
+  });
 });
