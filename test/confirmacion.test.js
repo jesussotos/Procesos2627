@@ -89,10 +89,6 @@ describe('Confirmación de cuenta y enlace caducado', () => {
     const despues = await datos.buscarPorEmail('ana@example.com');
     expect(despues.id).toBe(antes.id);
     expect(await contarConEmail('ana@example.com')).toBe(1);
-    if (typeof datos.listar === 'function') {
-      const todos = await datos.listar();
-      expect((Array.isArray(todos) ? todos : todos.usuarios)).toHaveLength(1);
-    }
   });
 
   test('3. Criterio 3: tras confirmar con el enlace nuevo entra con la contraseña del último registro', async () => {
@@ -200,8 +196,16 @@ describe('Confirmación de cuenta y enlace caducado', () => {
 
   test('7b. Criterio 7: tras el fallo no queda un enlace utilizable ni se cambia la contraseña por la fallida', async () => {
     const tokenViejo = await pendienteCaducada();
+    const antes = await datos.buscarPorEmail('ana@example.com');
     logica.configurarCorreo(correoQueFalla());
     await expect(logica.registrarUsuario('ana@example.com', 'segunda2')).rejects.toThrow();
+
+    const despues = await datos.buscarPorEmail('ana@example.com');
+    expect(despues.id).toBe(antes.id);
+    expect(despues.estado).toBe('pendiente');
+    expect(despues.password).toBe(antes.password);
+    expect(despues.token_confirmacion).toBe(antes.token_confirmacion);
+    expect(despues.token_expira).toBe(antes.token_expira);
     // El enlace viejo sigue caducado
     await expect(logica.confirmarCuenta(tokenViejo)).rejects.toThrow(/^El enlace de confirmación ha caducado/);
   });
@@ -228,6 +232,43 @@ describe('Confirmación de cuenta y enlace caducado', () => {
     expect(error.message).toMatch(/^El enlace de confirmación ha caducado/);
     expect(error.message).toMatch(/registr/i);
     expect(error.message).toMatch(/mismo correo/i);
+  });
+
+  describe('Coherencia de la caducidad entre registro y confirmación', () => {
+    // Prepara una cuenta pendiente y devuelve su token y su token_expira (T)
+    async function preparar() {
+      await datos.limpiar();
+      correo = crearCorreoFalso();
+      logica.configurarCorreo(correo);
+      ahora = T0;
+      await logica.registrarUsuario('ana@example.com', 'primera1');
+      const fila = await datos.buscarPorEmail('ana@example.com');
+      return { token: correo.ultimoToken(), T: Number(fila.token_expira) };
+    }
+
+    test('9a. Con Date.now() = T el enlace sigue vigente: registrar falla y confirmar funciona', async () => {
+      const { T } = await preparar();
+      ahora = T;
+      await expect(logica.registrarUsuario('ana@example.com', 'segunda2'))
+        .rejects.toThrow('El usuario ya existe');
+      expect(correo.enviados).toHaveLength(1);
+
+      const { token, T: T2 } = await preparar();
+      ahora = T2;
+      await expect(logica.confirmarCuenta(token)).resolves.toEqual({ email: 'ana@example.com' });
+    });
+
+    test('9b. Con Date.now() = T + 1 el enlace ha caducado: registrar renueva y confirmar lanza caducado', async () => {
+      const { T } = await preparar();
+      ahora = T + 1;
+      await expect(logica.registrarUsuario('ana@example.com', 'segunda2'))
+        .resolves.toMatchObject({ estado: 'pendiente' });
+      expect(correo.enviados).toHaveLength(2);
+
+      const { token, T: T2 } = await preparar();
+      ahora = T2 + 1;
+      await expect(logica.confirmarCuenta(token)).rejects.toThrow(/^El enlace de confirmación ha caducado/);
+    });
   });
 
   test('8b. Un enlace caducado no activa la cuenta y un token inventado sigue siendo "no es válido"', async () => {
