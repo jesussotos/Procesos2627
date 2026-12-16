@@ -15,8 +15,8 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 | ID | Tarea | Responsable | Puntos | Creada | Inicio | Aprobada | Integrada | Vueltas | PR |
 |---|---|---|---|---|---|---|---|---|---|
 | 1.1 | Renovar claves expuestas (#29) | Jesús | 2 | 2026-12-16 | | | | - | - |
-| 1.2 | Integrar los emails sin mayúsculas (#33) | Jesús | 1 | 2026-12-16 | | | 2026-12-16 | - | #38 |
-| 1.3 | Integrar el enlace de WhatsApp (#32) | Jesús | 1 | 2026-12-16 | | | 2026-12-16 | - | #36 |
+| 1.2 | Integrar los emails sin mayúsculas (#33) | Jesús | 1 | 2026-12-16 | 2026-12-16 | 2026-12-16 | 2026-12-16 | - | #38 |
+| 1.3 | Integrar el enlace de WhatsApp (#32) | Jesús | 1 | 2026-12-16 | 2026-12-16 | 2026-12-16 | 2026-12-16 | - | #36 |
 | 1.4 | Actualizar dependencias vulnerables | agentes | 2 | 2026-12-16 | 2026-12-16 | 2026-12-16 | | 1 | |
 | 1.5 | Robo de cuenta al entrar con Google | agentes | 3 | 2026-12-16 | 2026-12-16 | 2026-12-16 | | 1 | |
 | 1.6 | Cuenta bloqueada si caduca el enlace | agentes | 3 | 2026-12-16 | 2026-12-16 | 2026-12-16 | | 2 | |
