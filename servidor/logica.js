@@ -395,6 +395,12 @@ async function passwordInutilizable() {
   return bcrypt.hash(crypto.randomBytes(32).toString('hex'), await bcrypt.genSalt(10));
 }
 
+// El email identifica la cuenta sin importar mayúsculas ni espacios: «Ana@Example.com » y «ana@example.com»
+// son la misma (#33). Se normaliza al registrar, al iniciar sesión y al entrar con Google.
+function normalizarEmail(email) {
+  return typeof email === 'string' ? email.trim().toLowerCase() : email;
+}
+
 // El registro llega a la API sin pasar por el formulario: el servidor comprueba el correo y la contraseña
 // por su cuenta, en vez de dejar que bcrypt o la base de datos fallen con un error interno
 function validarCredenciales(email, password) {
@@ -417,10 +423,11 @@ const logica = {
 
   // Registro asíncrono: la cuenta queda pendiente hasta confirmar el correo.
   // RN-11: si el email pertenece a una cuenta eliminada, se reactiva esa misma cuenta.
-  registrarUsuario: async (email, password, rol = 'profesional') => {
+  registrarUsuario: async (emailRecibido, password, rol = 'profesional') => {
     if (!correo) {
       throw new Error('El servicio de correo no está configurado');
     }
+    const email = normalizarEmail(emailRecibido);
     validarCredenciales(email, password);
 
     const existe = await datos.buscarPorEmail(email);
@@ -492,7 +499,7 @@ const logica = {
       throw new Error('Credenciales incorrectas');
     }
 
-    const usuario = await datos.buscarPorEmail(email);
+    const usuario = await datos.buscarPorEmail(normalizarEmail(email));
 
     // RN-08: una cuenta eliminada responde igual que una inexistente
     if (!usuario || usuario.estado === 'eliminado') {
@@ -543,7 +550,8 @@ const logica = {
       console.error('[google] No se pudo obtener la identidad:', error.message);
       throw errorDe('No se pudo completar el acceso con Google. Inténtalo de nuevo', 502);
     }
-    const { googleId, email, emailVerificado } = identidad;
+    const { googleId, emailVerificado } = identidad;
+    const email = normalizarEmail(identidad.email);
     if (!googleId || !email) {
       throw errorDe('Google no ha devuelto los datos de la cuenta', 502);
     }
