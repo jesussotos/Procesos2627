@@ -182,7 +182,7 @@ Las decisiones D-07 a D-13 del dominio del Sprint 2 están en la especificación
 - **Cuentas:** Solo se acepta un email verificado por Google. La cuenta se busca primero por el identificador de Google (columna `google_id`, única) y después por el email:
   - Email nuevo: profesional activo, sin correo de confirmación.
   - Cuenta activa con contraseña: se vincula y conserva los dos accesos.
-  - Cuenta pendiente de confirmar: se vincula y queda activa, porque Google ya ha verificado el correo; el enlace de confirmación deja de servir.
+  - Cuenta pendiente de confirmar: se vincula y queda activa, porque Google ya ha verificado el correo; el enlace de confirmación deja de servir y la contraseña del registro se sustituye por una inutilizable, en la misma escritura. Esa contraseña pudo elegirla otra persona que se registró con el correo ajeno sin poder confirmarlo (hito 1, tarea 1.5).
   - Cuenta eliminada: se reactiva desde cero, sin el perfil ni las imágenes de antes, como al volver a registrarse (RN-11, D-17).
 - **Contraseña:** La columna `password` no admite vacíos, así que una cuenta creada con Google guarda el hash de un valor aleatorio que nadie conoce: solo puede entrar con Google.
 - **Botón:** sigue las directrices de marca de Google para «Iniciar sesión con Google»: la «G» oficial a color, sin modificar, y el tema claro (fondo `#FFFFFF`, borde de 1 px `#747775`, texto `#1F1F1F`), con 12 px antes de la G, 10 px entre la G y el texto y 12 px después, y el texto «Continuar con Google». La tipografía es Roboto, porque Google Sans no se puede usar libremente en webs. La primera versión no llevaba logo ni esos colores; lo señaló el profesor en la revisión del Sprint 2.
@@ -199,6 +199,15 @@ Las decisiones D-07 a D-13 del dominio del Sprint 2 están en la especificación
   - **Teléfono y WhatsApp con prefijo:** el prefijo internacional va en un campo aparte con +34 por defecto, que se puede cambiar. Es válido + seguido de 1 a 3 cifras. Con +34 el número tiene 9 cifras; con otros prefijos, de 4 a 14 y 15 en total como mucho (E.164). Se guarda junto en la misma columna, como «+34 600 111 222», así que la ficha y el enlace de WhatsApp no cambian. Un número guardado antes sin prefijo se entiende español.
   - **Sector y ciudad obligatorios:** el perfil no se guarda sin al menos un sector y una ciudad, y lo comprueba el servidor, no solo el formulario. Antes se podía guardar sin ellos, aunque la ficha no se publicaba (RN-01): un negocio sin ciudad no se puede encontrar y sin sector no puede tener servicios. Los perfiles que ya existían sin ellos no se rompen: se pedirán al volver a guardar.
 - **Pendiente:** El profesor señaló que las fichas tardan en cargar. Las causas probables son el arranque en frío de Cloud Run, la preparación de la base al arrancar, las consultas seguidas a Turso y las imágenes servidas a tamaño completo desde la base. Queda aplazado por baja prioridad.
+- **Estado:** vigente.
+
+## D-36: Renovar el enlace de confirmación caducado volviendo a registrarse
+
+- **Origen:** Hito 1, tarea 1.6. Con el enlace caducado no se podía confirmar, ni volver a registrarse («El usuario ya existe»), ni entrar.
+- **Qué se decidió:** Si alguien se registra con el email de una cuenta pendiente cuyo enlace ha caducado, se reutiliza esa misma fila con la contraseña nueva y un enlace nuevo de 24 horas; el enlace anterior deja de servir. Con el enlace aún vigente se sigue respondiendo «El usuario ya existe», sin cambiar nada ni enviar otro correo. El registro y la confirmación deciden la caducidad con la misma función, para que no puedan discrepar.
+- **Si falla el correo:** la cuenta vuelve a su estado anterior (contraseña y enlace caducado), de modo que se puede reintentar en el momento y no queda guardado ningún enlace que no se haya enviado.
+- **Mensaje:** un enlace caducado responde «El enlace de confirmación ha caducado. Vuelve a registrarte con el mismo correo para recibir uno nuevo».
+- **Consecuencia:** Una cuenta pendiente caducada no da acceso a nadie: quien vuelve a registrarse solo entra si confirma desde el buzón. Amplía D-17, que solo cubría las cuentas eliminadas.
 - **Estado:** vigente.
 
 Para cualquier motivo no citado aquí: **TODO(alumno): indicar la fuente concreta de la decisión.**
