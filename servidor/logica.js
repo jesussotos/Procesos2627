@@ -17,6 +17,11 @@ function secretoJwt() {
 const VALIDEZ_TOKEN_CONFIRMACION_MS = 24 * 60 * 60 * 1000; // 24 horas
 
 // Error con código HTTP sugerido, para que la API responda 403/404 sin conocer las reglas
+// Única regla de caducidad del enlace de confirmación: sin fecha no caduca
+function enlaceCaducado(usuario) {
+  return Boolean(usuario.token_expira) && usuario.token_expira < Date.now();
+}
+
 function errorDe(mensaje, status) {
   const error = new Error(mensaje);
   error.status = status;
@@ -434,7 +439,7 @@ const logica = {
     const existe = await datos.buscarPorEmail(email);
     // Una cuenta pendiente con el enlace caducado se renueva: misma cuenta, contraseña y enlace nuevos
     const pendienteCaducada = Boolean(existe) && existe.estado === 'pendiente' &&
-      Boolean(existe.token_expira) && existe.token_expira < Date.now();
+      enlaceCaducado(existe);
     if (existe && existe.estado !== 'eliminado' && !pendienteCaducada) {
       throw new Error('El usuario ya existe');
     }
@@ -500,7 +505,7 @@ const logica = {
     if (!usuario || usuario.estado !== 'pendiente') {
       throw new Error('El enlace de confirmación no es válido o ya se ha usado');
     }
-    if (usuario.token_expira && usuario.token_expira < Date.now()) {
+    if (enlaceCaducado(usuario)) {
       throw new Error('El enlace de confirmación ha caducado. Vuelve a registrarte con el mismo correo para recibir uno nuevo');
     }
 

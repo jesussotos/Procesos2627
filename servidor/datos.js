@@ -353,7 +353,9 @@ module.exports = {
     );
   },
 
-  // Reactivación de una cuenta eliminada (RN-11): misma fila, datos nuevos y pendiente de confirmar
+  // Reactivación de una cuenta eliminada (RN-11): misma fila, datos nuevos y pendiente de confirmar.
+  // También sirve para renovar una cuenta pendiente con el enlace caducado y para restaurar
+  // su estado anterior si falla el envío del correo.
   reactivar: async (id, usuario) => {
     await consultar(
       "UPDATE usuarios SET password = ?, rol = ?, estado = 'pendiente', token_confirmacion = ?, token_expira = ? WHERE id = ?",
