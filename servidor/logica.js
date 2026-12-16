@@ -423,6 +423,7 @@ const logica = {
 
   // Registro asíncrono: la cuenta queda pendiente hasta confirmar el correo.
   // RN-11: si el email pertenece a una cuenta eliminada, se reactiva esa misma cuenta.
+  // Si pertenece a una cuenta pendiente con el enlace caducado, se renueva esa misma cuenta.
   registrarUsuario: async (emailRecibido, password, rol = 'profesional') => {
     if (!correo) {
       throw new Error('El servicio de correo no está configurado');
@@ -431,7 +432,10 @@ const logica = {
     validarCredenciales(email, password);
 
     const existe = await datos.buscarPorEmail(email);
-    if (existe && existe.estado !== 'eliminado') {
+    // Una cuenta pendiente con el enlace caducado se renueva: misma cuenta, contraseña y enlace nuevos
+    const pendienteCaducada = Boolean(existe) && existe.estado === 'pendiente' &&
+      Boolean(existe.token_expira) && existe.token_expira < Date.now();
+    if (existe && existe.estado !== 'eliminado' && !pendienteCaducada) {
       throw new Error('El usuario ya existe');
     }
 
@@ -448,9 +452,12 @@ const logica = {
     };
 
     if (existe) {
-      // D-17: la cuenta vuelve a empezar de cero, sin el perfil ni las imágenes de antes
-      await datos.borrarPerfilDeUsuario(existe.id);
-      await datos.borrarImagenesDeUsuario(existe.id);
+      // D-17: la cuenta vuelve a empezar de cero, sin el perfil ni las imágenes de antes.
+      // Una cuenta pendiente no tiene ni perfil ni imágenes, así que no hay nada que borrar
+      if (!pendienteCaducada) {
+        await datos.borrarPerfilDeUsuario(existe.id);
+        await datos.borrarImagenesDeUsuario(existe.id);
+      }
       await datos.reactivar(existe.id, datosCuenta);
     } else {
       await datos.guardar(datosCuenta);
@@ -459,8 +466,18 @@ const logica = {
     try {
       await correo.enviarConfirmacion(email, tokenConfirmacion);
     } catch (error) {
-      // Si el correo no sale, deshacemos el alta para que el usuario pueda volver a intentarlo
-      if (existe) {
+      // Si el correo no sale, deshacemos el alta para que el usuario pueda volver a intentarlo.
+      // Una cuenta eliminada vuelve a eliminada. Una pendiente caducada recupera su contraseña y su
+      // enlace caducado de antes: así no queda un enlace nuevo sin enviar y el reintento sigue
+      // entrando por la renovación
+      if (pendienteCaducada) {
+        await datos.reactivar(existe.id, {
+          password: existe.password,
+          rol: existe.rol,
+          tokenConfirmacion: existe.token_confirmacion,
+          tokenExpira: existe.token_expira
+        });
+      } else if (existe) {
         await datos.marcarEliminado(existe.id);
       } else {
         await datos.eliminarPorEmail(email);
@@ -484,7 +501,7 @@ const logica = {
       throw new Error('El enlace de confirmación no es válido o ya se ha usado');
     }
     if (usuario.token_expira && usuario.token_expira < Date.now()) {
-      throw new Error('El enlace de confirmación ha caducado');
+      throw new Error('El enlace de confirmación ha caducado. Vuelve a registrarte con el mismo correo para recibir uno nuevo');
     }
 
     await datos.confirmar(usuario.id);
