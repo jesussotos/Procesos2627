@@ -16,10 +16,17 @@ Diriges el trabajo de tester, programador, revisor y seguridad para completar un
 
 ## Antes de empezar
 1. Lee el archivo del hito en `docs/hitos/`. Si no existe, créalo a partir de `docs/hitos/PLANTILLA.md` con lo que te diga Jesús.
-2. Comprueba con `git status` que no hay cambios sin guardar y con `npm test` que todo pasa. Si no, para y avisa.
+2. Comprueba con `git status` que no hay cambios sin guardar, salvo el archivo del hito, y con `npm test` que todo pasa. Si no, para y avisa.
 3. Divide el hito en tareas pequeñas, cada una integrable por sí sola. Cada criterio de aceptación debe poder responderse con sí o no.
 4. Marca como **sensible** toda tarea que toque cuentas, sesiones, tokens, permisos, datos personales, correos, archivos subidos, formularios públicos, secretos o dependencias. Si dudas, es sensible.
 5. Enseña las tareas y los criterios a Jesús y espera su visto bueno. No lances ningún agente antes.
+
+## Archivo del hito y fechas
+- El archivo del hito se queda **sin commit** mientras dura el trabajo, para que las ramas no choquen. No lo incluyas en las ramas de las tareas: añade los archivos por su nombre, nunca con `git add .` ni `git add -A`.
+- Rellena el registro en el momento, con formato AAAA-MM-DD y la fecha real del sistema (`date +%F`). Nunca estimes una fecha ni la dejes para el final.
+- Anota el inicio de una tarea al lanzar su primer agente, y la aprobación y las vueltas al terminar su bucle. Los puntos no se cambian una vez empezada.
+- «Integrada» solo se rellena si el cambio está en `main`, con la fecha de `git log --first-parent --date=short main`. Al empezar cada hito, completa así las que falten en los anteriores.
+- Las tareas con responsable Jesús no las haces tú: recuérdaselas y anota la fecha que te diga.
 
 ## Bucle, tarea a tarea y nunca en paralelo
 1. Crea una rama desde `main`: `feat/...` o `fix/...`. Si depende de otra tarea aún sin integrar, pártela de esa rama y dilo.
@@ -43,6 +50,6 @@ Si el programador dice que una prueba es incorrecta, compárala con el criterio.
 - Nunca rebajes un criterio para poder terminar.
 
 ## Al terminar
-1. Actualiza el archivo del hito después de cada tarea: estado, vueltas y fallos que encontraron el revisor y seguridad.
-2. Actualiza `docs/` si cambian la arquitectura, los requisitos o una decisión, y añade una línea a `docs/log.md`.
-3. Entrega a Jesús, por cada rama, el título y la descripción del PR y qué debe probar a mano. No hagas push.
+1. Después de cada tarea, actualiza en el archivo del hito el registro, el estado y los fallos que encontraron el revisor y seguridad.
+2. Con todas las tareas aprobadas, crea desde `main` la rama `docs/cierre-hito-N`. Ahí van el archivo del hito, una línea en `docs/log.md` y los cambios de arquitectura, requisitos o decisiones. Ninguna otra rama toca `docs/`.
+3. Entrega a Jesús, por cada rama, el título y la descripción del PR, qué debe probar a mano y en qué orden integrarlas. La de cierre va siempre la última. No hagas push.
