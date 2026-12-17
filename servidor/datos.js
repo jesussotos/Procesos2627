@@ -326,7 +326,15 @@ module.exports = {
   },
 
   // RF-04: vincula la cuenta de Google y la deja activa (Google ya ha verificado el correo)
-  vincularGoogle: async (id, googleId) => {
+  // Si se pasa password, el mismo UPDATE la sustituye; si no, se conserva la que había
+  vincularGoogle: async (id, googleId, password) => {
+    if (password !== undefined) {
+      await consultar(
+        "UPDATE usuarios SET google_id = ?, estado = 'activo', password = ?, token_confirmacion = NULL, token_expira = NULL WHERE id = ?",
+        [googleId, password, id]
+      );
+      return;
+    }
     await consultar(
       "UPDATE usuarios SET google_id = ?, estado = 'activo', token_confirmacion = NULL, token_expira = NULL WHERE id = ?",
       [googleId, id]

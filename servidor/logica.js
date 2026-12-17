@@ -531,7 +531,9 @@ const logica = {
   },
 
   // Vuelta de Google con el código de autorización. Casos según el email verificado de Google:
-  // - Cuenta ya vinculada o cuenta con ese email (activa o pendiente): se vincula y queda activa.
+  // - Cuenta ya vinculada o cuenta activa con ese email: se vincula y conserva su contraseña.
+  // - Cuenta pendiente con ese email: se vincula, queda activa y su contraseña se anula
+  //   (quien la registró no confirmó el correo) y el enlace de confirmación deja de servir.
   // - Cuenta eliminada: se reactiva desde cero, sin el perfil ni las imágenes de antes (RN-11, D-17).
   // - Email nuevo: se crea un profesional activo, sin contraseña utilizable.
   // En todos los casos se entrega el mismo JWT que con usuario y contraseña.
@@ -584,7 +586,10 @@ const logica = {
       });
       console.log(`[google] Cuenta ${usuario.email} reactivada con Google`);
     }
-    await datos.vincularGoogle(usuario.id, googleId);
+    // Cuenta pendiente: quien la registró no demostró ser dueño del correo, así que su
+    // contraseña se anula en la misma escritura que la activa. Si ya estaba activa, se conserva.
+    const passwordNueva = usuario.estado === 'pendiente' ? await passwordInutilizable() : undefined;
+    await datos.vincularGoogle(usuario.id, googleId, passwordNueva);
 
     usuario = await datos.buscarPorId(usuario.id);
     return emitirSesion(usuario);
