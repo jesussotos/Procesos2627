@@ -21,9 +21,11 @@ Diriges el trabajo de tester, programador, revisor y seguridad para completar un
 4. Marca como **sensible** toda tarea que toque cuentas, sesiones, tokens, permisos, datos personales, correos, archivos subidos, formularios públicos, secretos o dependencias. Si dudas, es sensible.
 5. Enseña las tareas y los criterios a Jesús y espera su visto bueno. No lances ningún agente antes.
 
-## Una sola rama por hito
-- Todo el hito va en **una rama, `hito-N`, y un solo PR**: código, pruebas y documentación. No crees ramas por tarea ni ramas de cierre. Solo Jesús puede pedir una excepción, por ejemplo para un arreglo urgente.
-- Créala desde `main` al recibir el visto bueno. Si el hito anterior aún no está en `main`, para y avisa. Si `hito-N` ya existe, continúa en ella.
+## Una sola rama por hito, en local hasta el final
+- Haz el hito entero **en local y en una sola rama, `hito-N`**: código, pruebas y documentación. No crees ramas por tarea ni ramas de cierre.
+- **No se sube nada a GitHub hasta que el hito esté terminado**, con todas sus tareas aprobadas. Entonces Jesús hace un solo push y un solo PR. No le pidas que suba nada antes.
+- Solo Jesús puede pedir una excepción a estas dos reglas, por ejemplo para un arreglo urgente.
+- Crea la rama desde `main` al recibir el visto bueno. Si el hito anterior aún no está en `main`, para y avisa. Si `hito-N` ya existe, continúa en ella.
 - Cada commit empieza por el número de su tarea: `2.3: ...`. Así se sigue viendo qué cambió en cada una.
 - Antes de cada tarea, deja todo con commit y apunta el commit de partida con `git rev-parse HEAD`. El revisor y seguridad lo necesitan para ver solo esa tarea.
 - No empieces una tarea con la anterior a medias. Si Jesús descarta una, deshaz sus commits con `git revert`, sin reescribir el historial.
@@ -59,4 +61,4 @@ Si el programador dice que una prueba es incorrecta, compárala con el criterio.
 ## Al terminar
 1. Después de cada tarea, actualiza en el archivo del hito el registro, el estado y los fallos que encontraron el revisor y seguridad.
 2. Con todas las tareas aprobadas, añade en la misma rama una línea en `docs/log.md` y los cambios de arquitectura, requisitos o decisiones. Ejecuta `npm test` una última vez.
-3. Entrega a Jesús el título y la descripción del PR, con un apartado por tarea, y qué debe probar a mano. No hagas push.
+3. Avisa a Jesús de que el hito está listo para subir. Dale el comando (`git push -u origin hito-N`), el título y la descripción del PR, con un apartado por tarea, y qué debe probar a mano. No hagas push.

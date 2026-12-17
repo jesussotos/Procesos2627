@@ -21,7 +21,7 @@ Directorio de profesionales a domicilio. Node 20, Express 5, SQLite/Turso con `@
 - Los cambios de esquema tienen que funcionar sobre una base que ya tiene datos.
 
 ## Ramas
-Una sola rama por hito, `hito-N`, y un solo PR. Cada commit empieza por el número de su tarea (`2.3: ...`). No se crean ramas por tarea salvo que Jesús lo pida.
+El hito entero se hace en local, en una sola rama, `hito-N`. Solo se sube cuando está terminado, con un único push y un único PR. Cada commit empieza por el número de su tarea (`2.3: ...`). No se crean ramas por tarea salvo que Jesús lo pida.
 
 ## Prohibido
 - Leer o mostrar `.env`, o usar Turso, Brevo o Google reales.

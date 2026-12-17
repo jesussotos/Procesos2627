@@ -6,7 +6,7 @@
 
 **Objetivo:** qué podrá hacer el usuario al terminar que hoy no puede.
 **Fuera de alcance:** qué no se toca en este hito.
-**Rama:** `hito-N`, la única del hito, con un solo PR
+**Rama:** `hito-N`, la única del hito. Se queda en local y se sube al terminarlo, con un solo PR
 **Contexto:** issues, decisiones (D-xx) o pantallas relacionadas.
 
 ## Registro
