@@ -6,6 +6,7 @@
 
 **Objetivo:** qué podrá hacer el usuario al terminar que hoy no puede.
 **Fuera de alcance:** qué no se toca en este hito.
+**Rama:** `hito-N`, la única del hito. Se queda en local y se sube al terminarlo, con un solo PR
 **Contexto:** issues, decisiones (D-xx) o pantallas relacionadas.
 
 ## Registro
@@ -18,10 +19,10 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 
 - **Puntos:** 1 = trivial, 2 = pequeña, 3 = media, 5 = grande, 8 = hay que dividirla. Se fijan antes de empezar y no se cambian después.
 - **Creada:** cuando se escribe. **Inicio:** al lanzar el primer agente. **Aprobada:** al terminar el bucle. **Integrada:** al entrar en `main`, que es la fecha en la que queda implementada.
+- Todas las tareas de un hito entran en `main` con el mismo PR. Para ver el avance día a día en las gráficas se usa «Aprobada».
 - **Fin del hito:** la última fecha de «Integrada».
 
 ## Tarea N.1: título
-- **Rama:** `feat/...`
 - **Sensible:** sí | no
 - **Estado:** pendiente | en curso | aprobada | integrada | parada
 

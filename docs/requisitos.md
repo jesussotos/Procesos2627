@@ -11,7 +11,7 @@ timestamp: 2026-11-06
 | ARQ-02 | Capas del backend: API, lógica y datos | hecho | `servidor/api.js`, `servidor/logica.js`, `servidor/datos.js`. |
 | ARQ-03 | Capas del frontend: presentación y comunicación | hecho | HTML/CSS para presentación y `cliente/rest.js` para comunicación. |
 | RF-01 | Registro de usuario local | hecho | `POST /api/usuarios/registro` y `registrarUsuario`. |
-| RF-02 | Confirmación de cuenta por correo | hecho | `servidor/correo.js` (API HTTP de Brevo), `GET /api/usuarios/confirmar?token=...`; token de un solo uso con caducidad de 24 h; pruebas 1, 5, 6, 7 y 8. |
+| RF-02 | Confirmación de cuenta por correo | hecho | `servidor/correo.js` (API HTTP de Brevo), `GET /api/usuarios/confirmar?token=...`; token de un solo uso con caducidad de 24 h, que se renueva volviendo a registrarse con el mismo correo (D-36); pruebas 1, 5, 6, 7 y 8 y `test/confirmacion.test.js`. |
 | RF-03 | Inicio de sesión local | hecho | `POST /api/usuarios/login` y comprobación con bcrypt. |
 | RF-04 | Inicio de sesión con OAuth | hecho | Google, flujo de código de autorización en el servidor (D-34). |
 | RF-05 | Cierre de sesión | hecho | El cliente elimina `jwt_token` y `rol`. |

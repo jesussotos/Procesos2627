@@ -8,7 +8,7 @@ color: red
 ---
 Decides si una tarea se puede integrar. No modificas archivos, tampoco con comandos.
 
-Antes de empezar, lee `docs/arquitectura.md` y las decisiones de `docs/decisiones.md` que afecten a la tarea. Mira los cambios con `git diff main...HEAD`, lee el código que los rodea y ejecuta `npm test`.
+Antes de empezar, lee `docs/arquitectura.md` y las decisiones de `docs/decisiones.md` que afecten a la tarea. La rama contiene el hito entero: mira solo los cambios de esta tarea con `git diff <commit de partida>..HEAD`. Si no te lo han dado, pídelo en tu resultado y no apruebes. Después lee el código que los rodea y ejecuta `npm test`.
 
 Revisa en este orden y no te saltes ningún bloque, aunque las pruebas pasen.
 

@@ -1,5 +1,7 @@
 // Limita en qué carpetas puede leer o escribir cada agente.
 // Uso: node zonas.js <agente> <raíz del proyecto>; recibe la llamada por la entrada estándar.
+// El control del orquestador se aplica a toda la sesión, también a los agentes que lanza. Por eso manda
+// agent_type, que dice quién hace la llamada; el argumento solo se usa si ese dato no llega.
 // Salida 0: sin objeciones. Salida 2: bloqueado, y el motivo le llega al agente.
 const { posix } = require('node:path');
 
@@ -21,10 +23,11 @@ let entrada = '';
 process.stdin.on('data', (trozo) => { entrada += trozo; });
 process.stdin.on('end', () => {
   try {
-    const [, , agente, raiz] = process.argv;
-    const zona = ZONAS[agente];
-    const { tool_name: herramienta, tool_input: datos, cwd } = JSON.parse(entrada);
-    if (!zona || !raiz || !datos || !datos.file_path) bloquear('zonas.js: faltan datos para comprobar el permiso');
+    const [, , porDefecto, raiz] = process.argv;
+    const { tool_name: herramienta, tool_input: datos, cwd, agent_type: quien } = JSON.parse(entrada);
+    const agente = quien || porDefecto;
+    const zona = Object.hasOwn(ZONAS, agente) ? ZONAS[agente] : { escribe: [] };
+    if (!agente || !raiz || !datos || !datos.file_path) bloquear('zonas.js: faltan datos para comprobar el permiso');
 
     const base = limpiar(raiz).replace(/\/$/, '') + '/';
     const esAbsoluta = /^([a-z]:)?[\\/]/i.test(datos.file_path);
@@ -35,7 +38,9 @@ process.stdin.on('end', () => {
     if (herramienta === 'Read') {
       if (dentro(zona.noLee || [])) bloquear(`El ${agente} no puede leer ${relativa}: trabaja a partir de los criterios.`);
     } else if (!dentro(zona.escribe)) {
-      bloquear(`El ${agente} solo puede escribir en ${zona.escribe.join(' y ')}.`);
+      bloquear(zona.escribe.length
+        ? `El ${agente} solo puede escribir en ${zona.escribe.join(' y ')}.`
+        : `El agente ${agente} no puede escribir archivos.`);
     }
     process.exit(0);
   } catch (error) {
