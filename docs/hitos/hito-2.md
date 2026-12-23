@@ -1,0 +1,121 @@
+# Hito 2: base lista para crecer
+
+| Creado | Inicio | Fin | Puntos |
+|---|---|---|---|
+| 2026-12-20 | | | 9 |
+
+**Objetivo:** dejar el cliente ordenado en capas antes de las ampliaciones, cerrar los issues pequeños que se ven en la web (#37 y #40) y los dos casos raros de cuentas que encontró seguridad en el hito 1.
+**Fuera de alcance:** funciones nuevas, límite de peticiones (va en el hito 3), pruebas automáticas de navegador, rendimiento de las fichas y las 18 vulnerabilidades moderadas de Jest.
+**Rama:** `hito-2`, la única del hito. Se queda en local y se sube al terminarlo, con un solo PR
+**Contexto:** issues #31, #37 y #40; hito 1 (fallos menores de las tareas 1.5 y 1.6); decisiones D-34 y D-36; `test/arquitectura.test.js`.
+
+**Interfaz:** antes de lanzar al tester de cada tarea, el orquestador propone la interfaz (funciones nuevas, entradas, salidas y errores) y Jesús la aprueba.
+
+## Bucle por tarea
+
+| Bucle | Tareas | Agentes |
+|---|---|---|
+| **Completo** | 2.1 y 2.3 | tester → programador → revisor en Opus |
+| **Ligero** | 2.2 | tester → programador → revisor en Sonnet |
+
+**Seguridad entra una sola vez, al final del hito**, no en cada tarea:
+1. Cuando las 3 tareas estén aprobadas por el revisor, el orquestador lanza a seguridad sobre todos los cambios del hito, desde el commit en que empezó la rama `hito-2` (`git merge-base main hito-2`).
+2. Le pasa los criterios de las tareas 2.2 y 2.3, que son las que tocan entradas de usuario y cuentas, aunque puede señalar cualquier tarea.
+3. Si devuelve fallos graves, el orquestador los corrige como una tarea más, **2.4**, con tester, programador y revisor en Opus. Después seguridad vuelve a revisar solo esos cambios. Máximo 3 vueltas, como el resto.
+4. El hito no está terminado hasta que seguridad lo aprueba.
+
+- En el bucle ligero, el orquestador lanza al revisor indicando el modelo Sonnet. Si no puede cambiarle el modelo, lo lanza con el suyo y lo anota en el registro.
+- Si el revisor detecta en una tarea ligera algo de seguridad, la devuelve y la tarea pasa al bucle completo. Se anota en la tarea.
+- Lo que diga esta sección manda sobre la regla general del orquestador de pasar cada tarea sensible por seguridad.
+
+## Registro
+
+Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se cambian las columnas ni el formato.
+
+| ID | Tarea | Responsable | Puntos | Creada | Inicio | Aprobada | Integrada | Vueltas | PR |
+|---|---|---|---|---|---|---|---|---|---|
+| 2.1 | Todas las llamadas al servidor en la capa de comunicación (#31) | agentes | 5 | 2026-12-20 | | | | 0 | |
+| 2.2 | Precio «desde» con su unidad (#40) y web sin credenciales (#37) | agentes | 2 | 2026-12-20 | | | | 0 | |
+| 2.3 | Casos raros de cuentas y errata de arquitectura | agentes | 2 | 2026-12-20 | | | | 0 | |
+
+- **Puntos:** 1 = trivial, 2 = pequeña, 3 = media, 5 = grande, 8 = hay que dividirla. Se fijan antes de empezar y no se cambian después.
+- **Creada:** cuando se escribe. **Inicio:** al lanzar el primer agente. **Aprobada:** al terminar el bucle. **Integrada:** al entrar en `main`, que es la fecha en la que queda implementada.
+- Todas las tareas de un hito entran en `main` con el mismo PR. Para ver el avance día a día en las gráficas se usa «Aprobada».
+- **Fin del hito:** la última fecha de «Integrada».
+
+## Tarea 2.1: todas las llamadas al servidor en la capa de comunicación (#31)
+- **Sensible:** no
+- **Bucle:** completo
+- **Estado:** pendiente
+
+**El problema:** hay 9 llamadas a `fetch` repartidas en `admin.js`, `buscador.js`, `ficha.js`, `perfil.js` y `publico.js`. Además, `rest.js` mezcla la comunicación con el servidor y la pantalla de acceso (formularios, mensajes y redirecciones).
+
+Criterios de aceptación:
+- [ ] Toda comunicación con el servidor está en un único módulo de comunicación del cliente. Ningún otro archivo de `cliente/` llama a `fetch`.
+- [ ] El módulo de comunicación no toca la pantalla: no lee ni escribe el DOM ni redirige. Devuelve datos o lanza errores con el mensaje del servidor.
+- [ ] La lógica de la pantalla de acceso que hoy está en `rest.js` pasa a su propio archivo de presentación.
+- [ ] La sesión (token guardado y cabecera `Authorization`) se gestiona en un solo sitio dentro del módulo de comunicación.
+- [ ] `FETCH_PENDIENTE` de `test/arquitectura.test.js` queda vacía y la prueba exige que no haya `fetch` fuera del módulo de comunicación. Si el archivo cambia de nombre, se actualiza la prueba sin añadir excepciones.
+- [ ] Hay pruebas del módulo de comunicación con `fetch` simulado: envía la ruta, el método y el token correctos, y convierte las respuestas de error en errores con su mensaje.
+- [ ] Ninguna pantalla cambia de aspecto ni de comportamiento.
+- [ ] Si las pruebas necesitan una dependencia nueva (por ejemplo, un entorno de navegador para Jest), el orquestador lo pregunta antes.
+
+Comprobación a mano de Jesús, en local:
+- Buscador: buscar por ciudad, filtrar, ordenar y paginar.
+- Ficha pública: abrirla y usar los botones de contacto.
+- Acceso: registro, confirmación, inicio de sesión con correo y con Google, sesión mantenida al recargar y cierre de sesión.
+- Panel del profesional: editar perfil, sectores, ciudades, servicios, logo y fotos.
+- Panel del administrador: listar usuarios, comprobar si están activos, eliminar y gestionar sectores.
+
+Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+
+## Tarea 2.2: precio «desde» con su unidad (#40) y web sin credenciales (#37)
+- **Sensible:** no
+- **Bucle:** ligero
+- **Estado:** pendiente
+
+Criterios de aceptación del #40 (opción 1 del issue):
+- [ ] El precio de referencia de cada profesional en el buscador sigue siendo el servicio más barato, pero se muestra **con su unidad**: «desde 25 €/hora», «desde 22 €/m²» o «desde 40 €» si es fijo o «desde».
+- [ ] Se usa el mismo formato de precio que ya existe en `cliente/precio.js`. No se crea otro.
+- [ ] La vista previa de «Mi perfil» muestra lo mismo que el buscador.
+- [ ] El orden por precio no cambia.
+- [ ] Al terminar, el #40 se cierra con el PR del hito.
+
+Criterios de aceptación del #37:
+- [ ] El campo web rechaza direcciones con usuario o contraseña, como `usuario@ejemplo.com` o `https://user:pw@ejemplo.com`, con el mensaje «La web no tiene un formato válido».
+- [ ] Se siguen aceptando dominios sin protocolo (`ejemplo.com`) y direcciones `http` y `https` válidas.
+- [ ] Hay pruebas para cada caso. Al terminar, el #37 se cierra con el PR del hito.
+
+Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+
+## Tarea 2.3: casos raros de cuentas y errata de arquitectura
+- **Sensible:** sí
+- **Bucle:** completo
+- **Estado:** pendiente
+
+**Contexto:** fallos menores que apuntó seguridad en las tareas 1.5 y 1.6 del hito 1. Están descritos en `docs/hitos/hito-1.md`.
+
+Criterios de aceptación:
+- [ ] **Google (1.5):** al entrar con Google en una cuenta que no está activa (pendiente o eliminada), su contraseña se anula siempre, aunque otro registro haya cambiado la cuenta entre medias. Una cuenta activa conserva su contraseña, como ahora.
+- [ ] **Vuelta atrás del registro (1.6):** si falla el correo al renovar un enlace caducado, la cuenta solo vuelve a su estado anterior si nadie la ha cambiado mientras tanto. Si, por ejemplo, su dueño ha entrado con Google entre medias, la cuenta se queda como la dejó él.
+- [ ] Las pruebas reproducen los dos casos forzando el orden de las operaciones.
+- [ ] Todas las pruebas de `test/acceso-google.test.js` y `test/confirmacion.test.js` siguen pasando.
+- [ ] **Errata:** `docs/arquitectura.md` dice que la confirmación redirige a `/?confirmacion=...`, cuando en realidad redirige a `/acceso.html?confirmacion=...`. Se corrige.
+- [ ] D-34 y D-36 se actualizan si cambia lo que dicen.
+
+Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+
+## Revisión de seguridad del hito
+- **Inicio:**
+- **Aprobada:**
+- **Vueltas:** 0 de 3
+
+Fallos que encontró seguridad y tarea 2.4 si hizo falta (vuelta, fallo y arreglo):
+
+## Terminado cuando
+- [ ] Todas las tareas están aprobadas, seguridad ha aprobado el hito y `npm test` pasa.
+- [ ] `test/arquitectura.test.js` pasa sin ninguna excepción de `fetch`.
+- [ ] Jesús ha hecho la comprobación a mano de la tarea 2.1.
+- [ ] Jesús lo ha subido e integrado, y lo ha probado en la web publicada.
+- [ ] Los issues #31, #37 y #40 están cerrados.
+- [ ] El registro tiene todas las fechas.
