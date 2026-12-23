@@ -80,12 +80,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   async function pedirCiudades(texto) {
-    try {
-      return await Rest.publico('GET', `/api/ciudades?q=${encodeURIComponent(texto)}`);
-    } catch (error) {
-      if (error.status) return []; // respuesta no válida del servidor
-      throw error;
-    }
+    return Rest.publico('GET', `/api/ciudades?q=${encodeURIComponent(texto)}`);
   }
 
   function pintarSugerencias() {

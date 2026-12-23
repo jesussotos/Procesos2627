@@ -197,7 +197,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
         listaSugerencias.hidden = false;
       } catch (error) {
-        cerrarSugerencias();
+        if (numero === ultimaBusqueda) cerrarSugerencias(); // una respuesta tardía no toca las sugerencias
       }
     }, 200);
   });

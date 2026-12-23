@@ -23,24 +23,23 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     try {
-      try {
-        const data = await Rest.conSesion('GET', '/api/usuarios/me');
-        authContainer.style.display = 'none';
-        sessionContainer.style.display = 'flex';
-        userInfo.textContent = `Has entrado como ${data.usuario.email}.`;
-        document.getElementById('ir-panel').href = data.usuario.rol === 'admin' ? '/admin.html' : '/dashboard.html';
-      } catch (error) {
-        if (!error.status) throw error;
+      const data = await Rest.conSesion('GET', '/api/usuarios/me');
+      authContainer.style.display = 'none';
+      sessionContainer.style.display = 'flex';
+      userInfo.textContent = `Has entrado como ${data.usuario.email}.`;
+      document.getElementById('ir-panel').href = data.usuario.rol === 'admin' ? '/admin.html' : '/dashboard.html';
+    } catch (error) {
+      if (error.status) {
+        // El servidor rechazó la sesión
         Rest.sesion.cerrar();
         authContainer.style.display = 'block';
         sessionContainer.style.display = 'none';
+      } else {
+        mostrarMensaje('Error de conexión con el servidor');
       }
-    } catch (error) {
-      mostrarMensaje('Error de conexión con el servidor');
     }
   }
 
-  // Evento Iniciar Sesión
   // Evento Iniciar Sesión
   if (formLogin) {
     formLogin.addEventListener('submit', async (e) => {
@@ -51,23 +50,21 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const data = await Rest.publico('POST', '/api/usuarios/login', { email, password });
 
-        {
-          // Guardamos el token y el rol que vienen del servidor
-          Rest.sesion.guardar(data.token, data.usuario.rol);
+        // Guardamos el token y el rol que vienen del servidor
+        Rest.sesion.guardar(data.token, data.usuario.rol);
 
-          mostrarMensaje('Sesión iniciada', true);
-          
-          // Redirección automática según el rol
-          setTimeout(() => {
-            if (data.usuario.rol === 'admin') {
-              window.location.href = '/admin.html'; // Te manda al panel de administrador
-            } else {
-              window.location.href = '/dashboard.html'; // Te manda a la vista normal
-            }
-          }, 500);
-        }
+        mostrarMensaje('Sesión iniciada', true);
+        
+        // Redirección automática según el rol
+        setTimeout(() => {
+          if (data.usuario.rol === 'admin') {
+            window.location.href = '/admin.html'; // Te manda al panel de administrador
+          } else {
+            window.location.href = '/dashboard.html'; // Te manda a la vista normal
+          }
+        }, 500);
       } catch (error) {
-        mostrarMensaje(error.status
+        mostrarMensaje(error.datos !== undefined
           ? ((error.datos && error.datos.error) || 'Credenciales incorrectas')
           : 'Error al conectar con el servidor');
       }
@@ -84,23 +81,21 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         await Rest.publico('POST', '/api/usuarios/registro', { email, password });
 
-        {
-          formRegistro.reset();
-          
-          // Cambiar a la pestaña de login
-          const formLogin = document.getElementById('form-login');
-          const tabLogin = document.getElementById('tab-login');
-          const tabRegistro = document.getElementById('tab-registro');
+        formRegistro.reset();
+        
+        // Cambiar a la pestaña de login
+        const formLogin = document.getElementById('form-login');
+        const tabLogin = document.getElementById('tab-login');
+        const tabRegistro = document.getElementById('tab-registro');
 
-          formRegistro.classList.remove('active');
-          formLogin.classList.add('active');
-          tabRegistro.classList.remove('active');
-          tabLogin.classList.add('active');
+        formRegistro.classList.remove('active');
+        formLogin.classList.add('active');
+        tabRegistro.classList.remove('active');
+        tabLogin.classList.add('active');
 
-          mostrarMensaje(`Cuenta creada. Te hemos enviado un correo a ${email} para confirmarla antes de iniciar sesión.`, true);
-        }
+        mostrarMensaje(`Cuenta creada. Te hemos enviado un correo a ${email} para confirmarla antes de iniciar sesión.`, true);
       } catch (error) {
-        mostrarMensaje(error.status
+        mostrarMensaje(error.datos !== undefined
           ? ((error.datos && error.datos.error) || 'Error al registrar el usuario')
           : 'Error al conectar con el servidor');
       }
