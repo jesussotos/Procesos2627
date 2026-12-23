@@ -36,7 +36,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 |---|---|---|---|---|---|---|---|---|---|
 | 2.1 | Todas las llamadas al servidor en la capa de comunicación (#31) | agentes | 5 | 2026-12-20 | 2026-12-23 | 2026-12-23 | | 2 | |
 | 2.2 | Precio «desde» con su unidad (#40) y web sin credenciales (#37) | agentes | 2 | 2026-12-20 | 2026-12-23 | 2026-12-23 | | 2 | |
-| 2.3 | Casos raros de cuentas y errata de arquitectura | agentes | 2 | 2026-12-20 | 2026-12-23 | | | 0 | |
+| 2.3 | Casos raros de cuentas y errata de arquitectura | agentes | 2 | 2026-12-20 | 2026-12-23 | 2026-12-23 | | 1 | |
 
 - **Puntos:** 1 = trivial, 2 = pequeña, 3 = media, 5 = grande, 8 = hay que dividirla. Se fijan antes de empezar y no se cambian después.
 - **Creada:** cuando se escribe. **Inicio:** al lanzar el primer agente. **Aprobada:** al terminar el bucle. **Integrada:** al entrar en `main`, que es la fecha en la que queda implementada.
@@ -115,7 +115,7 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 ## Tarea 2.3: casos raros de cuentas y errata de arquitectura
 - **Sensible:** sí
 - **Bucle:** completo
-- **Estado:** en curso (commit de partida `4fb9d7e`)
+- **Estado:** aprobada (commit de partida `4fb9d7e`)
 
 **Contexto:** fallos menores que apuntó seguridad en las tareas 1.5 y 1.6 del hito 1. Están descritos en `docs/hitos/hito-1.md`.
 
@@ -127,14 +127,20 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 - Decisión de Jesús (2026-12-23): la prueba antigua C5 exigía que `vincularGoogle` se llamara sin contraseña en una cuenta activa, en contra de esta interfaz. Se cambia solo esa línea para comprobar que recibe la contraseña inutilizable. El resto de C5 (la contraseña de la cuenta activa sigue sirviendo) no cambia.
 
 Criterios de aceptación:
-- [ ] **Google (1.5):** al entrar con Google en una cuenta que no está activa (pendiente o eliminada), su contraseña se anula siempre, aunque otro registro haya cambiado la cuenta entre medias. Una cuenta activa conserva su contraseña, como ahora.
-- [ ] **Vuelta atrás del registro (1.6):** si falla el correo al renovar un enlace caducado, la cuenta solo vuelve a su estado anterior si nadie la ha cambiado mientras tanto. Si, por ejemplo, su dueño ha entrado con Google entre medias, la cuenta se queda como la dejó él.
-- [ ] Las pruebas reproducen los dos casos forzando el orden de las operaciones.
-- [ ] Todas las pruebas de `test/acceso-google.test.js` y `test/confirmacion.test.js` siguen pasando.
-- [ ] **Errata:** `docs/arquitectura.md` dice que la confirmación redirige a `/?confirmacion=...`, cuando en realidad redirige a `/acceso.html?confirmacion=...`. Se corrige.
-- [ ] D-34 y D-36 se actualizan si cambia lo que dicen.
+- [x] **Google (1.5):** al entrar con Google en una cuenta que no está activa (pendiente o eliminada), su contraseña se anula siempre, aunque otro registro haya cambiado la cuenta entre medias. Una cuenta activa conserva su contraseña, como ahora.
+- [x] **Vuelta atrás del registro (1.6):** si falla el correo al renovar un enlace caducado, la cuenta solo vuelve a su estado anterior si nadie la ha cambiado mientras tanto. Si, por ejemplo, su dueño ha entrado con Google entre medias, la cuenta se queda como la dejó él.
+- [x] Las pruebas reproducen los dos casos forzando el orden de las operaciones.
+- [x] Todas las pruebas de `test/acceso-google.test.js` y `test/confirmacion.test.js` siguen pasando.
+- [x] **Errata:** `docs/arquitectura.md` dice que la confirmación redirige a `/?confirmacion=...`, cuando en realidad redirige a `/acceso.html?confirmacion=...`. Se corrige.
+- [x] D-34 y D-36 se actualizan si cambia lo que dicen.
 
 Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+- Vuelta 1: aprobada por el revisor (Opus). Comprobó que G1, G2, R1 y R2 fallan con el código anterior y pasan con el nuevo.
+- Menor (revisor, documentación): D-34 no decía que el `CASE` de `vincularGoogle` es una excepción a que `datos.js` no decide reglas. Lo añade el orquestador.
+- Menor (revisor, pruebas): U3 tiene un `.catch(() => {})` vacío; G2 simula con una escritura directa un paso de activa a pendiente que hoy ningún camino hace; G4 y C5 no comprueban que el tercer argumento sea un hash de bcrypt.
+- Menor (revisor, código): `registrarUsuario` no usa el booleano de `restaurarSiNoCambio` (podría registrar que no se restauró).
+- Fuera de alcance: la vuelta atrás de una cuenta eliminada y de un alta nueva no cambia (pendiente de Jesús).
+- Deuda anterior (revisor): `datos.reactivar` escribe sin comprobar el estado; un registro que leyó una pendiente caducada o eliminada puede escribir después de que el dueño entre con Google y dejarla pendiente con la contraseña del atacante. No da acceso, pero deja al dueño fuera hasta que vuelva a entrar con Google. Dos renovaciones simultáneas envían dos correos (ya en 1.6).
 
 ## Revisión de seguridad del hito
 - **Inicio:**
