@@ -275,7 +275,7 @@ function aServicioPublico(fila) {
 function precioDeReferencia(servicios) {
   let elegido = null;
   servicios.forEach((s) => {
-    if (!['fijo', 'hora', 'unidad', 'desde'].includes(s.tipoPrecio) || s.importe === null) return;
+    if (!TIPOS_CON_IMPORTE.includes(s.tipoPrecio) || s.importe === null) return;
     if (elegido === null || s.importe < elegido.importe) elegido = s;
   });
   return elegido && { importe: elegido.importe, tipoPrecio: elegido.tipoPrecio, unidad: elegido.unidad || null };
