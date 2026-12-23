@@ -35,7 +35,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 | ID | Tarea | Responsable | Puntos | Creada | Inicio | Aprobada | Integrada | Vueltas | PR |
 |---|---|---|---|---|---|---|---|---|---|
 | 2.1 | Todas las llamadas al servidor en la capa de comunicación (#31) | agentes | 5 | 2026-12-20 | 2026-12-23 | 2026-12-23 | | 2 | |
-| 2.2 | Precio «desde» con su unidad (#40) y web sin credenciales (#37) | agentes | 2 | 2026-12-20 | | | | 0 | |
+| 2.2 | Precio «desde» con su unidad (#40) y web sin credenciales (#37) | agentes | 2 | 2026-12-20 | 2026-12-23 | | | 0 | |
 | 2.3 | Casos raros de cuentas y errata de arquitectura | agentes | 2 | 2026-12-20 | | | | 0 | |
 
 - **Puntos:** 1 = trivial, 2 = pequeña, 3 = media, 5 = grande, 8 = hay que dividirla. Se fijan antes de empezar y no se cambian después.
@@ -84,7 +84,13 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 ## Tarea 2.2: precio «desde» con su unidad (#40) y web sin credenciales (#37)
 - **Sensible:** no
 - **Bucle:** ligero
-- **Estado:** pendiente
+- **Estado:** en curso (commit de partida `3ee5772`)
+
+**Interfaz (aprobada por Jesús el 2026-12-23):**
+- Servidor: en `logica.buscarProfesionales`, `precioReferencia` de cada resultado pasa de número a `{ importe, tipoPrecio, unidad }` o `null`. Es el servicio más barato entre los que cumplen los filtros; en empate, el primero de la lista del profesional. La prueba 62 de `test/logica.test.js` pasa a mirar `precioReferencia.importe`.
+- Cliente: `Precio.importeConUnidad(servicio)` (nueva) devuelve «25 €/hora», «22 €/m²» o «40 €» (fijo y desde), y `Precio.texto` la usa. `Precio.referencia(servicios)` devuelve el servicio más barato. La tarjeta de `publico.js` pinta «desde» + `importeConUnidad`. La ficha de ejemplo de `acceso.js` pasa a `{ importe: 45, tipoPrecio: 'fijo' }`.
+- Web: `webValida` rechaza con «La web no tiene un formato válido» (400) las direcciones con usuario o contraseña. Las webs ya guardadas no se tocan.
+- Pruebas: `test/precio.test.js` (nuevo; `precio.js` se exporta con `module.exports`) y `test/logica.test.js` para la web. Sin dependencias nuevas.
 
 Criterios de aceptación del #40 (opción 1 del issue):
 - [ ] El precio de referencia de cada profesional en el buscador sigue siendo el servicio más barato, pero se muestra **con su unidad**: «desde 25 €/hora», «desde 22 €/m²» o «desde 40 €» si es fijo o «desde».
