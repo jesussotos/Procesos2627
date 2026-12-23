@@ -2,7 +2,7 @@
 
 | Creado | Inicio | Fin | Puntos |
 |---|---|---|---|
-| 2026-12-20 | | | 9 |
+| 2026-12-20 | 2026-12-23 | | 9 |
 
 **Objetivo:** dejar el cliente ordenado en capas antes de las ampliaciones, cerrar los issues pequeños que se ven en la web (#37 y #40) y los dos casos raros de cuentas que encontró seguridad en el hito 1.
 **Fuera de alcance:** funciones nuevas, límite de peticiones (va en el hito 3), pruebas automáticas de navegador, rendimiento de las fichas y las 18 vulnerabilidades moderadas de Jest.
@@ -34,7 +34,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 
 | ID | Tarea | Responsable | Puntos | Creada | Inicio | Aprobada | Integrada | Vueltas | PR |
 |---|---|---|---|---|---|---|---|---|---|
-| 2.1 | Todas las llamadas al servidor en la capa de comunicación (#31) | agentes | 5 | 2026-12-20 | | | | 0 | |
+| 2.1 | Todas las llamadas al servidor en la capa de comunicación (#31) | agentes | 5 | 2026-12-20 | 2026-12-23 | | | 0 | |
 | 2.2 | Precio «desde» con su unidad (#40) y web sin credenciales (#37) | agentes | 2 | 2026-12-20 | | | | 0 | |
 | 2.3 | Casos raros de cuentas y errata de arquitectura | agentes | 2 | 2026-12-20 | | | | 0 | |
 
@@ -46,7 +46,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 ## Tarea 2.1: todas las llamadas al servidor en la capa de comunicación (#31)
 - **Sensible:** no
 - **Bucle:** completo
-- **Estado:** pendiente
+- **Estado:** en curso (commit de partida `8ef7896`)
 
 **El problema:** hay 9 llamadas a `fetch` repartidas en `admin.js`, `buscador.js`, `ficha.js`, `perfil.js` y `publico.js`. Además, `rest.js` mezcla la comunicación con el servidor y la pantalla de acceso (formularios, mensajes y redirecciones).
 
