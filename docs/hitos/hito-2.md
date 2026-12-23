@@ -34,7 +34,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 
 | ID | Tarea | Responsable | Puntos | Creada | Inicio | Aprobada | Integrada | Vueltas | PR |
 |---|---|---|---|---|---|---|---|---|---|
-| 2.1 | Todas las llamadas al servidor en la capa de comunicación (#31) | agentes | 5 | 2026-12-20 | 2026-12-23 | | | 0 | |
+| 2.1 | Todas las llamadas al servidor en la capa de comunicación (#31) | agentes | 5 | 2026-12-20 | 2026-12-23 | 2026-12-23 | | 2 | |
 | 2.2 | Precio «desde» con su unidad (#40) y web sin credenciales (#37) | agentes | 2 | 2026-12-20 | | | | 0 | |
 | 2.3 | Casos raros de cuentas y errata de arquitectura | agentes | 2 | 2026-12-20 | | | | 0 | |
 
@@ -46,19 +46,19 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 ## Tarea 2.1: todas las llamadas al servidor en la capa de comunicación (#31)
 - **Sensible:** no
 - **Bucle:** completo
-- **Estado:** en curso (commit de partida `ded4ee0`)
+- **Estado:** aprobada (commit de partida `ded4ee0`)
 
 **El problema:** hay 9 llamadas a `fetch` repartidas en `admin.js`, `buscador.js`, `ficha.js`, `perfil.js` y `publico.js`. Además, `rest.js` mezcla la comunicación con el servidor y la pantalla de acceso (formularios, mensajes y redirecciones).
 
 Criterios de aceptación:
-- [ ] Toda comunicación con el servidor está en un único módulo de comunicación del cliente. Ningún otro archivo de `cliente/` llama a `fetch`.
-- [ ] El módulo de comunicación no toca la pantalla: no lee ni escribe el DOM ni redirige. Devuelve datos o lanza errores con el mensaje del servidor.
-- [ ] La lógica de la pantalla de acceso que hoy está en `rest.js` pasa a su propio archivo de presentación.
-- [ ] La sesión (token guardado y cabecera `Authorization`) se gestiona en un solo sitio dentro del módulo de comunicación.
-- [ ] `FETCH_PENDIENTE` de `test/arquitectura.test.js` queda vacía y la prueba exige que no haya `fetch` fuera del módulo de comunicación. Si el archivo cambia de nombre, se actualiza la prueba sin añadir excepciones.
-- [ ] Hay pruebas del módulo de comunicación con `fetch` simulado: envía la ruta, el método y el token correctos, y convierte las respuestas de error en errores con su mensaje.
-- [ ] Ninguna pantalla cambia de aspecto ni de comportamiento.
-- [ ] Si las pruebas necesitan una dependencia nueva (por ejemplo, un entorno de navegador para Jest), el orquestador lo pregunta antes.
+- [x] Toda comunicación con el servidor está en un único módulo de comunicación del cliente. Ningún otro archivo de `cliente/` llama a `fetch`.
+- [x] El módulo de comunicación no toca la pantalla: no lee ni escribe el DOM ni redirige. Devuelve datos o lanza errores con el mensaje del servidor.
+- [x] La lógica de la pantalla de acceso que hoy está en `rest.js` pasa a su propio archivo de presentación.
+- [x] La sesión (token guardado y cabecera `Authorization`) se gestiona en un solo sitio dentro del módulo de comunicación.
+- [x] `FETCH_PENDIENTE` de `test/arquitectura.test.js` queda vacía y la prueba exige que no haya `fetch` fuera del módulo de comunicación. Si el archivo cambia de nombre, se actualiza la prueba sin añadir excepciones.
+- [x] Hay pruebas del módulo de comunicación con `fetch` simulado: envía la ruta, el método y el token correctos, y convierte las respuestas de error en errores con su mensaje.
+- [x] Ninguna pantalla cambia de aspecto ni de comportamiento.
+- [x] Si las pruebas necesitan una dependencia nueva (por ejemplo, un entorno de navegador para Jest), el orquestador lo pregunta antes.
 
 Comprobación a mano de Jesús, en local:
 - Buscador: buscar por ciudad, filtrar, ordenar y paginar.
@@ -73,6 +73,13 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 - Vuelta 1, revisor, documentación (grave): `docs/arquitectura.md` seguía diciendo que cada página usa `fetch` y que `rest.js` es la pantalla de acceso. Lo corrige el orquestador.
 - Vuelta 1, revisor, código (menor que se corrige por el criterio 7): en «Mi perfil» una búsqueda de ciudades antigua que falla cerraba las sugerencias de una más reciente; y con una respuesta de error que no es JSON, login y registro mostraban «Credenciales incorrectas» o «Error al registrar el usuario» en vez de «Error al conectar con el servidor».
 - Vuelta 1, revisor (menores): `try` anidado en `verificarSesion`; `try/catch` sobrante en `pedirCiudades` del buscador; la cabecera `Authorization` se construye en dos sitios de `rest.js`; `rest.js` deja nombres globales (`enviar`, `solicitar`, `funcionAlCaducar`); la prueba de que `rest.js` no redirige solo busca `document` y `window`; comentario «Evento Iniciar Sesión» duplicado.
+- Vuelta 2: el programador quitó los restos de `acceso.js`, recuperó el comportamiento original de las ciudades de «Mi perfil» y de los mensajes de login y registro, dejó la cabecera `Authorization` en `cabeceraSesion()` y encerró `rest.js` en una IIFE. El orquestador corrigió `docs/arquitectura.md`. Aprobada por el revisor (Opus).
+- Menor (revisor, código): en «Mi perfil», una búsqueda de ciudades tardía que falla por la red ya no cierra las sugerencias; antes sí. Carrera casi imposible.
+- Menor (revisor, código): una respuesta 2xx sin JSON devuelve `undefined` en vez de fallar. El servidor siempre responde JSON.
+- Menor (revisor, pruebas): la prueba de que `rest.js` no redirige no busca `location` ni `history`, y ninguna prueba impide usar las claves de sesión de `localStorage` fuera de `rest.js` (comprobado a mano).
+- Menor (revisor, código): `peticion` y `subirImagen` de `admin.js` y `perfil.js` quedan como alias de `Rest`; `acceso.js` vuelve a cerrar la sesión tras un 401 que ya cerró `Rest`.
+- Diferencias aceptadas por Jesús: mensajes por defecto que pasan a «Error en la petición» y token inválido que se borra en las páginas públicas. Además, si el error llega sin JSON, admin, perfil, buscador y ficha muestran «Error en la petición» en vez del texto del `SyntaxError`.
+- Fuera de alcance (revisor): `CLAUDE.md` y `.claude/agents/revisor.md` siguen diciendo que hay archivos pendientes del #31. Lo decide Jesús.
 
 ## Tarea 2.2: precio «desde» con su unidad (#40) y web sin credenciales (#37)
 - **Sensible:** no
