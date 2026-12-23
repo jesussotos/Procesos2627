@@ -36,7 +36,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 |---|---|---|---|---|---|---|---|---|---|
 | 2.1 | Todas las llamadas al servidor en la capa de comunicación (#31) | agentes | 5 | 2026-12-20 | 2026-12-23 | 2026-12-23 | | 2 | |
 | 2.2 | Precio «desde» con su unidad (#40) y web sin credenciales (#37) | agentes | 2 | 2026-12-20 | 2026-12-23 | 2026-12-23 | | 2 | |
-| 2.3 | Casos raros de cuentas y errata de arquitectura | agentes | 2 | 2026-12-20 | | | | 0 | |
+| 2.3 | Casos raros de cuentas y errata de arquitectura | agentes | 2 | 2026-12-20 | 2026-12-23 | | | 0 | |
 
 - **Puntos:** 1 = trivial, 2 = pequeña, 3 = media, 5 = grande, 8 = hay que dividirla. Se fijan antes de empezar y no se cambian después.
 - **Creada:** cuando se escribe. **Inicio:** al lanzar el primer agente. **Aprobada:** al terminar el bucle. **Integrada:** al entrar en `main`, que es la fecha en la que queda implementada.
@@ -115,9 +115,15 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 ## Tarea 2.3: casos raros de cuentas y errata de arquitectura
 - **Sensible:** sí
 - **Bucle:** completo
-- **Estado:** pendiente
+- **Estado:** en curso (commit de partida: el de este registro)
 
 **Contexto:** fallos menores que apuntó seguridad en las tareas 1.5 y 1.6 del hito 1. Están descritos en `docs/hitos/hito-1.md`.
+
+**Interfaz (aprobada por Jesús el 2026-12-23):**
+- Google: `entrarConGoogle` pasa siempre una contraseña inutilizable a `datos.vincularGoogle(id, googleId, passwordSiNoActiva)`, que en un solo `UPDATE` conserva la contraseña si la cuenta está `activo` en ese momento y, si no, pone la inutilizable. `logica.entrarConGoogle(codigo)` sigue devolviendo `{ token, usuario }`.
+- Vuelta atrás: `datos.restaurarSiNoCambio(id, anterior, tokenEsperado)` restaura con `WHERE id = ? AND token_confirmacion = ?` y devuelve `true` o `false`. `registrarUsuario` la usa al renovar un enlace caducado si falla el correo. El mensaje al usuario no cambia.
+- Alcance: solo la renovación del enlace caducado, como dice el criterio. La vuelta atrás de una cuenta eliminada (`marcarEliminado`) y de un alta nueva (`eliminarPorEmail`) tiene el mismo problema y queda pendiente de que Jesús decida.
+- Pruebas: orden forzado con el correo falso y `jest.spyOn` sobre `datos`, en `test/acceso-google.test.js` y `test/confirmacion.test.js`.
 
 Criterios de aceptación:
 - [ ] **Google (1.5):** al entrar con Google en una cuenta que no está activa (pendiente o eliminada), su contraseña se anula siempre, aunque otro registro haya cambiado la cuenta entre medias. Una cuenta activa conserva su contraseña, como ahora.
