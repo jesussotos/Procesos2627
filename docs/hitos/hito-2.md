@@ -46,7 +46,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 ## Tarea 2.1: todas las llamadas al servidor en la capa de comunicación (#31)
 - **Sensible:** no
 - **Bucle:** completo
-- **Estado:** en curso (commit de partida `8ef7896`)
+- **Estado:** en curso (commit de partida `ded4ee0`)
 
 **El problema:** hay 9 llamadas a `fetch` repartidas en `admin.js`, `buscador.js`, `ficha.js`, `perfil.js` y `publico.js`. Además, `rest.js` mezcla la comunicación con el servidor y la pantalla de acceso (formularios, mensajes y redirecciones).
 
@@ -68,6 +68,11 @@ Comprobación a mano de Jesús, en local:
 - Panel del administrador: listar usuarios, comprobar si están activos, eliminar y gestionar sectores.
 
 Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+- Antes de la vuelta 1 (orquestador): la prueba 62 de `test/logica.test.js` (paginación, 21 cuentas con bcrypt) tarda unos 8,5 s en este equipo y pasa el límite de 5 s de Jest. No carga nada del cliente y pasa con `--testTimeout=60000`. Ajena a la tarea; se revisa al cerrar el hito.
+- Vuelta 1, revisor, código (grave): quedaban bloques `{ }` sueltos en `cliente/acceso.js` (login y registro), restos de los antiguos `if (res.ok)`.
+- Vuelta 1, revisor, documentación (grave): `docs/arquitectura.md` seguía diciendo que cada página usa `fetch` y que `rest.js` es la pantalla de acceso. Lo corrige el orquestador.
+- Vuelta 1, revisor, código (menor que se corrige por el criterio 7): en «Mi perfil» una búsqueda de ciudades antigua que falla cerraba las sugerencias de una más reciente; y con una respuesta de error que no es JSON, login y registro mostraban «Credenciales incorrectas» o «Error al registrar el usuario» en vez de «Error al conectar con el servidor».
+- Vuelta 1, revisor (menores): `try` anidado en `verificarSesion`; `try/catch` sobrante en `pedirCiudades` del buscador; la cabecera `Authorization` se construye en dos sitios de `rest.js`; `rest.js` deja nombres globales (`enviar`, `solicitar`, `funcionAlCaducar`); la prueba de que `rest.js` no redirige solo busca `document` y `window`; comentario «Evento Iniciar Sesión» duplicado.
 
 ## Tarea 2.2: precio «desde» con su unidad (#40) y web sin credenciales (#37)
 - **Sensible:** no
