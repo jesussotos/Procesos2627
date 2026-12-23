@@ -84,7 +84,7 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 ## Tarea 2.2: precio «desde» con su unidad (#40) y web sin credenciales (#37)
 - **Sensible:** no
 - **Bucle:** ligero
-- **Estado:** en curso (commit de partida `3ee5772`)
+- **Estado:** en curso (commit de partida `992b566`)
 
 **Interfaz (aprobada por Jesús el 2026-12-23):**
 - Servidor: en `logica.buscarProfesionales`, `precioReferencia` de cada resultado pasa de número a `{ importe, tipoPrecio, unidad }` o `null`. Es el servicio más barato entre los que cumplen los filtros; en empate, el primero de la lista del profesional. La prueba 62 de `test/logica.test.js` pasa a mirar `precioReferencia.importe`.
@@ -105,6 +105,8 @@ Criterios de aceptación del #37:
 - [ ] Hay pruebas para cada caso. Al terminar, el #37 se cierra con el PR del hito.
 
 Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+- Vuelta 1, revisor (Sonnet), código (grave): `precioDeReferencia` repite la lista de tipos con importe en vez de usar `TIPOS_CON_IMPORTE` de `logica.js`.
+- Vuelta 1, revisor (menores, pruebas): no hay prueba de que un sector inactivo o el filtro por sector no cuentan para `precioReferencia`; la tarjeta y la vista previa no tienen prueba de DOM (no hay entorno de navegador). La regla de elegir el más barato está en el cliente (vista previa) y en el servidor.
 
 ## Tarea 2.3: casos raros de cuentas y errata de arquitectura
 - **Sensible:** sí
