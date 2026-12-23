@@ -22,9 +22,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   try {
-    const res = await fetch(`/api/profesionales/${id}`);
-    const ficha = await res.json();
-    if (!res.ok) throw new Error(ficha.error || 'No se pudo cargar la ficha');
+    const ficha = await Rest.publico('GET', `/api/profesionales/${id}`);
     pintar(ficha);
   } catch (error) {
     document.getElementById('ficha-nombre').textContent = 'Profesional no disponible';

@@ -5,16 +5,13 @@ async function pintarAccesoBarra() {
   if (!enlace) return;
   enlace.textContent = 'Acceso profesionales';
   enlace.href = '/acceso.html';
-  const token = localStorage.getItem('jwt_token');
-  if (!token) return;
+  if (!Rest.sesion.token()) return;
   try {
-    const res = await fetch('/api/usuarios/me', { headers: { 'Authorization': `Bearer ${token}` } });
-    if (!res.ok) return;
-    const { usuario } = await res.json();
+    const { usuario } = await Rest.conSesion('GET', '/api/usuarios/me');
     enlace.textContent = usuario.rol === 'admin' ? 'Administración' : 'Mi perfil';
     enlace.href = usuario.rol === 'admin' ? '/admin.html' : '/dashboard.html';
   } catch (error) {
-    // sin conexión: se queda el acceso normal
+    // sin conexión o sesión no válida: se queda el acceso normal
   }
 }
 

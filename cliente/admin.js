@@ -1,7 +1,7 @@
 // Panel de administración: usuarios (RF-07, RF-08, RF-09) y catálogo de sectores (RF-22)
 document.addEventListener('DOMContentLoaded', async () => {
-  const token = localStorage.getItem('jwt_token');
-  const rol = localStorage.getItem('rol');
+  const token = Rest.sesion.token();
+  const rol = Rest.sesion.rol();
   const mensajeDiv = document.getElementById('mensaje');
   const contenedorUsuarios = document.getElementById('lista-usuarios');
 
@@ -12,11 +12,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function cerrarSesion() {
-    localStorage.removeItem('jwt_token');
-    localStorage.removeItem('rol');
+    Rest.sesion.cerrar();
     window.location.href = '/acceso.html';
   }
   document.getElementById('btn-logout').addEventListener('click', cerrarSesion);
+  // La sesión ha caducado o la cuenta ya no está activa: Rest ya la ha cerrado
+  Rest.alCaducarSesion(() => { window.location.href = '/acceso.html'; });
 
   function mostrarMensaje(texto, esExito = false) {
     mensajeDiv.style.display = 'block';
@@ -24,18 +25,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     mensajeDiv.classList.toggle('alert-exito', esExito);
   }
 
-  async function peticion(metodo, ruta, cuerpo) {
-    const opciones = { method: metodo, headers: { 'Authorization': `Bearer ${token}` } };
-    if (cuerpo !== undefined) {
-      opciones.headers['Content-Type'] = 'application/json';
-      opciones.body = JSON.stringify(cuerpo);
-    }
-    const res = await fetch(ruta, opciones);
-    const data = await res.json();
-    if (res.status === 401) cerrarSesion(); // la sesión ha caducado o la cuenta ya no está activa
-    if (!res.ok) throw new Error(data.error || 'Error en la petición');
-    return data;
-  }
+  const peticion = (metodo, ruta, cuerpo) => Rest.conSesion(metodo, ruta, cuerpo);
 
   // Utilidades para pintar tablas sin interpretar nunca el texto como HTML
   function celda(texto, clase = '') {
