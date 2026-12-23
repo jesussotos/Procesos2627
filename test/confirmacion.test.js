@@ -280,3 +280,149 @@ describe('Confirmación de cuenta y enlace caducado', () => {
       .rejects.toThrow('El enlace de confirmación no es válido o ya se ha usado');
   });
 });
+
+// Tarea 2.3: la vuelta atrás de una renovación fallida no pisa cambios hechos por otros mientras tanto.
+describe('Vuelta atrás de la renovación del enlace caducado (tarea 2.3)', () => {
+  let correo;
+  let ahora;
+
+  const avanzar = (ms) => { ahora += ms; };
+
+  beforeEach(async () => {
+    await datos.limpiar();
+    correo = crearCorreoFalso();
+    logica.configurarCorreo(correo);
+    logica.configurarGoogle(null);
+    ahora = T0;
+    jest.spyOn(Date, 'now').mockImplementation(() => ahora);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const MENSAJE = 'No se pudo enviar el correo de confirmación. Inténtalo de nuevo más tarde';
+
+  async function pendienteCaducada(email = 'ana@example.com', password = 'primera1') {
+    await logica.registrarUsuario(email, password);
+    avanzar(24 * HORA + 60 * 1000);
+    return datos.buscarPorEmail(email);
+  }
+
+  function googleDe(email, googleId = 'g-ana') {
+    return {
+      urlAutorizacion: (estado) => `https://google.test/auth?state=${estado}`,
+      obtenerIdentidad: async () => ({ googleId, email, emailVerificado: true })
+    };
+  }
+
+  function anteriorDe(fila) {
+    return {
+      password: fila.password,
+      rol: fila.rol,
+      tokenConfirmacion: fila.token_confirmacion,
+      tokenExpira: Number(fila.token_expira)
+    };
+  }
+
+  test('R1. Si el dueño entra con Google durante la renovación y el correo falla, la cuenta se queda como la dejó él', async () => {
+    const antes = await pendienteCaducada();
+    logica.configurarGoogle(googleDe('ana@example.com'));
+    logica.configurarCorreo({
+      enviarConfirmacion: async () => {
+        await logica.entrarConGoogle('codigo-valido');
+        throw new Error('Brevo caído');
+      }
+    });
+
+    await expect(logica.registrarUsuario('ana@example.com', 'segunda2')).rejects.toThrow(MENSAJE);
+
+    const despues = await datos.buscarPorEmail('ana@example.com');
+    expect(despues.id).toBe(antes.id);
+    expect(despues.estado).toBe('activo');
+    expect(despues.google_id).toBe('g-ana');
+    expect(despues.token_confirmacion).toBeNull();
+    await expect(logica.iniciarSesion('ana@example.com', 'primera1')).rejects.toThrow('Credenciales incorrectas');
+    await expect(logica.iniciarSesion('ana@example.com', 'segunda2')).rejects.toThrow('Credenciales incorrectas');
+    const otra = await logica.entrarConGoogle('codigo-valido');
+    expect(otra.usuario.id).toBe(antes.id);
+  });
+
+  test('R2. Si otra renovación escribe un enlace distinto antes de fallar la primera, su vuelta atrás no lo pisa', async () => {
+    const antes = await pendienteCaducada();
+    const nuevoExpira = ahora + 24 * HORA;
+    logica.configurarCorreo({
+      enviarConfirmacion: async () => {
+        await datos.reactivar(antes.id, {
+          password: 'password-segunda', rol: 'profesional', tokenConfirmacion: 'token-segundo', tokenExpira: nuevoExpira
+        });
+        throw new Error('Brevo caído');
+      }
+    });
+
+    await expect(logica.registrarUsuario('ana@example.com', 'segunda2')).rejects.toThrow(MENSAJE);
+
+    const despues = await datos.buscarPorEmail('ana@example.com');
+    expect(despues.token_confirmacion).toBe('token-segundo');
+    expect(Number(despues.token_expira)).toBe(nuevoExpira);
+    expect(despues.password).toBe('password-segunda');
+    expect(despues.estado).toBe('pendiente');
+  });
+
+  test('R3. Sin interferencias la vuelta atrás restaura la fila y restaurarSiNoCambio devuelve true', async () => {
+    const antes = await pendienteCaducada();
+    const espia = jest.spyOn(datos, 'restaurarSiNoCambio');
+    logica.configurarCorreo(correoQueFalla());
+
+    await expect(logica.registrarUsuario('ana@example.com', 'segunda2')).rejects.toThrow(MENSAJE);
+
+    expect(espia).toHaveBeenCalledTimes(1);
+    await expect(espia.mock.results[0].value).resolves.toBe(true);
+    const despues = await datos.buscarPorEmail('ana@example.com');
+    expect(despues.estado).toBe('pendiente');
+    expect(despues.password).toBe(antes.password);
+    expect(despues.token_confirmacion).toBe(antes.token_confirmacion);
+    expect(despues.token_expira).toBe(antes.token_expira);
+  });
+
+  describe('datos.restaurarSiNoCambio', () => {
+    async function conEnlaceNuevo() {
+      const antes = await pendienteCaducada();
+      const nuevoExpira = ahora + 24 * HORA;
+      await datos.reactivar(antes.id, {
+        password: 'password-nueva', rol: 'profesional', tokenConfirmacion: 'token-nuevo', tokenExpira: nuevoExpira
+      });
+      return antes;
+    }
+
+    test('U1. Con el token esperado devuelve true y restaura la fila', async () => {
+      const antes = await conEnlaceNuevo();
+      await expect(datos.restaurarSiNoCambio(antes.id, anteriorDe(antes), 'token-nuevo')).resolves.toBe(true);
+      const despues = await datos.buscarPorId(antes.id);
+      expect(despues.estado).toBe('pendiente');
+      expect(despues.password).toBe(antes.password);
+      expect(despues.token_confirmacion).toBe(antes.token_confirmacion);
+      expect(despues.token_expira).toBe(antes.token_expira);
+    });
+
+    test('U2. Con un token que no coincide devuelve false y no toca la fila', async () => {
+      const antes = await conEnlaceNuevo();
+      const intermedia = await datos.buscarPorId(antes.id);
+      await expect(datos.restaurarSiNoCambio(antes.id, anteriorDe(antes), 'otro-token')).resolves.toBe(false);
+      expect(await datos.buscarPorId(antes.id)).toEqual(intermedia);
+    });
+
+    test('U3. Si el token de la fila es NULL devuelve false y no toca la fila', async () => {
+      const antes = await pendienteCaducada();
+      await logica.confirmarCuenta(antes.token_confirmacion).catch(() => {});
+      // Un enlace caducado no activa: se renueva y se confirma para dejar la fila activa y sin token
+      await logica.registrarUsuario('ana@example.com', 'segunda2');
+      await logica.confirmarCuenta(correo.ultimoToken());
+      const activa = await datos.buscarPorId(antes.id);
+      expect(activa.token_confirmacion).toBeNull();
+
+      await expect(datos.restaurarSiNoCambio(antes.id, anteriorDe(antes), 'token-nuevo')).resolves.toBe(false);
+      expect(await datos.buscarPorId(antes.id)).toEqual(activa);
+    });
+  });
+});

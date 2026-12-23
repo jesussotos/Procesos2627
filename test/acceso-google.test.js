@@ -145,7 +145,12 @@ describe('Acceso con Google y cuentas pendientes (tarea 1.5)', () => {
     expect(despues.google_id).toBe('g-activa');
     expect(despues.password).toBe(antes.password);
     expect(espias.vincularGoogle).toHaveBeenCalledTimes(1);
-    expect(espias.vincularGoogle.mock.calls[0][2]).toBeUndefined();
+    // Tarea 2.3: siempre se pasa; el UPDATE la conserva si la cuenta está activa
+    const terceroC5 = espias.vincularGoogle.mock.calls[0][2];
+    expect(terceroC5).toBeDefined();
+    expect(typeof terceroC5).toBe('string');
+    expect(terceroC5.length).toBeGreaterThan(0);
+    expect(terceroC5).not.toBe(antes.password);
     const res = await logica.iniciarSesion('activa@gmail.com', 'mi-clave');
     expect(res.usuario.id).toBe(antes.id);
   });
@@ -196,5 +201,149 @@ describe('Acceso con Google y cuentas pendientes (tarea 1.5)', () => {
     await expect(logica.iniciarSesion('victima@gmail.com', 'clave-atacante'))
       .rejects.toThrow('Debes confirmar tu correo antes de iniciar sesión');
     await logica.confirmarCuenta(enlace);
+  });
+});
+
+// Tarea 2.3: la contraseña se anula según el estado que tiene la fila al vincular, no según lo leído antes.
+describe('Acceso con Google: carreras con otros registros (tarea 2.3)', () => {
+  let correo;
+
+  beforeEach(async () => {
+    await datos.limpiar();
+    correo = crearCorreoFalso();
+    logica.configurarCorreo(correo);
+    logica.configurarGoogle(null);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  async function entrar(email, googleId = `g-${email}`) {
+    logica.configurarGoogle(crearGoogleFalso({ googleId, email, emailVerificado: true }));
+    return logica.entrarConGoogle('codigo-valido');
+  }
+
+  async function activa(email, password) {
+    await logica.registrarUsuario(email, password);
+    await logica.confirmarCuenta(correo.ultimoToken());
+    return datos.buscarPorEmail(email);
+  }
+
+  async function eliminada(email, password) {
+    await activa(email, password);
+    const { token } = await logica.iniciarSesion(email, password);
+    const sesion = await logica.comprobarSesion(token);
+    await logica.eliminarUsuario(sesion, sesion.id);
+    return datos.buscarPorEmail(email);
+  }
+
+  // Implementación real, para que no entre en el espía de la prueba
+  const reactivarReal = datos.reactivar;
+
+  // Simula el registro del atacante: contraseña 'clave-atacante' ya cifrada, cuenta pendiente
+  async function pendienteDelAtacante(id) {
+    await logica.registrarUsuario('otro-atacante@example.com', 'clave-atacante');
+    const { password } = await datos.buscarPorEmail('otro-atacante@example.com');
+    return reactivarReal(id, {
+      password, rol: 'profesional', tokenConfirmacion: 'token-atacante', tokenExpira: Date.now() + 1000000
+    });
+  }
+
+  test('G1. Cuenta eliminada: si un registro escribe su contraseña justo tras reactivar, la contraseña del atacante no sirve', async () => {
+    const fila = await eliminada('victima@gmail.com', 'clave-dueno');
+    const real = datos.reactivar;
+    jest.spyOn(datos, 'reactivar').mockImplementation(async (...args) => {
+      const r = await real(...args);
+      await pendienteDelAtacante(fila.id);
+      return r;
+    });
+
+    const { usuario } = await entrar('victima@gmail.com', 'g-dueno');
+
+    expect(usuario.id).toBe(fila.id);
+    const despues = await datos.buscarPorId(fila.id);
+    expect(despues.estado).toBe('activo');
+    expect(despues.google_id).toBe('g-dueno');
+    await expect(logica.iniciarSesion('victima@gmail.com', 'clave-atacante'))
+      .rejects.toThrow('Credenciales incorrectas');
+    await expect(logica.iniciarSesion('victima@gmail.com', 'clave-dueno'))
+      .rejects.toThrow('Credenciales incorrectas');
+  });
+
+  test('G2. Cuenta leída como activa que pasa a pendiente con otra contraseña antes de vincular: la del atacante no sirve', async () => {
+    const fila = await activa('victima@gmail.com', 'clave-dueno');
+    const real = datos.vincularGoogle;
+    jest.spyOn(datos, 'vincularGoogle').mockImplementation(async (...args) => {
+      await pendienteDelAtacante(fila.id);
+      return real(...args);
+    });
+
+    await entrar('victima@gmail.com', 'g-dueno');
+
+    const despues = await datos.buscarPorId(fila.id);
+    expect(despues.estado).toBe('activo');
+    expect(despues.google_id).toBe('g-dueno');
+    await expect(logica.iniciarSesion('victima@gmail.com', 'clave-atacante'))
+      .rejects.toThrow('Credenciales incorrectas');
+  });
+
+  test('G3. Cuenta activa sin interferencias: su contraseña sigue sirviendo y se vincula', async () => {
+    const fila = await activa('activa@gmail.com', 'mi-clave');
+    await entrar('activa@gmail.com', 'g-activa');
+    const despues = await datos.buscarPorId(fila.id);
+    expect(despues.google_id).toBe('g-activa');
+    expect(despues.password).toBe(fila.password);
+    await expect(logica.iniciarSesion('activa@gmail.com', 'mi-clave')).resolves.toBeDefined();
+  });
+
+  test('G4. vincularGoogle recibe siempre una contraseña inutilizable como tercer argumento (activa, pendiente y eliminada)', async () => {
+    const espia = jest.spyOn(datos, 'vincularGoogle');
+    await activa('a@gmail.com', 'clave-a');
+    await logica.registrarUsuario('p@gmail.com', 'clave-p');
+    await eliminada('e@gmail.com', 'clave-e');
+
+    await entrar('a@gmail.com');
+    await entrar('p@gmail.com');
+    await entrar('e@gmail.com');
+
+    expect(espia).toHaveBeenCalledTimes(3);
+    for (const llamada of espia.mock.calls) {
+      expect(llamada[2]).toBeDefined();
+      expect(typeof llamada[2]).toBe('string');
+      expect(llamada[2].length).toBeGreaterThan(0);
+    }
+  });
+
+  describe('datos.vincularGoogle', () => {
+    test('V1. Con la fila activa conserva la contraseña y vincula', async () => {
+      const fila = await activa('a@gmail.com', 'clave-a');
+      await datos.vincularGoogle(fila.id, 'g-1', 'inutilizable-1');
+      const despues = await datos.buscarPorId(fila.id);
+      expect(despues.password).toBe(fila.password);
+      expect(despues.google_id).toBe('g-1');
+      expect(despues.estado).toBe('activo');
+    });
+
+    test('V2. Con la fila pendiente pone la contraseña nueva, activa y anula el enlace', async () => {
+      await logica.registrarUsuario('p@gmail.com', 'clave-p');
+      const fila = await datos.buscarPorEmail('p@gmail.com');
+      await datos.vincularGoogle(fila.id, 'g-2', 'inutilizable-2');
+      const despues = await datos.buscarPorId(fila.id);
+      expect(despues.password).toBe('inutilizable-2');
+      expect(despues.google_id).toBe('g-2');
+      expect(despues.estado).toBe('activo');
+      expect(despues.token_confirmacion).toBeNull();
+    });
+
+    test('V3. Con la fila eliminada pone la contraseña nueva y la deja activa', async () => {
+      const fila = await eliminada('e@gmail.com', 'clave-e');
+      expect(fila.estado).toBe('eliminado');
+      await datos.vincularGoogle(fila.id, 'g-3', 'inutilizable-3');
+      const despues = await datos.buscarPorId(fila.id);
+      expect(despues.password).toBe('inutilizable-3');
+      expect(despues.google_id).toBe('g-3');
+      expect(despues.estado).toBe('activo');
+    });
   });
 });
