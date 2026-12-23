@@ -171,7 +171,7 @@ document.addEventListener('DOMContentLoaded', () => {
         { titulo: 'Revisión de caldera', tipoPrecio: 'presupuesto', presupuestoGratis: true }
       ],
       totalServicios: 2,
-      precioReferencia: 45
+      precioReferencia: { importe: 45, tipoPrecio: 'fijo', unidad: null }
     }));
   }
 

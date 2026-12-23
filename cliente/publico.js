@@ -66,7 +66,8 @@ function textoZona(ciudades, primera = null) {
 // del buscador y en la ficha de ejemplo del acceso, para que el profesional vea exactamente lo que
 // verá el cliente. Necesita precio.js.
 //   datos: { nombreComercial, logo, zona, fotos, totalFotos, descripcion, sectores: [{ nombre, especialidad }],
-//            contacto: ['telefono' | 'whatsapp' | 'email' | 'web'], servicios, totalServicios, precioReferencia }
+//            contacto: ['telefono' | 'whatsapp' | 'email' | 'web'], servicios, totalServicios,
+//            precioReferencia: { importe, tipoPrecio, unidad } del servicio más barato, o null }
 //   opciones.href: si se indica, la tarjeta es un enlace (resultados del buscador)
 //   opciones.previa: muestra textos de ayuda donde falta información
 const ETIQUETAS_CONTACTO = { telefono: 'Teléfono', whatsapp: 'WhatsApp', email: 'Correo', web: 'Web' };
@@ -165,7 +166,7 @@ function crearTarjeta(datos, { href = null, previa = false } = {}) {
   const pie = crear('div', 'ficha-pie');
   const referencia = crear('span');
   if (datos.precioReferencia !== null && datos.precioReferencia !== undefined) {
-    referencia.append('desde ', crear('strong', '', Precio.euros(datos.precioReferencia)));
+    referencia.append('desde ', crear('strong', '', Precio.importeConUnidad(datos.precioReferencia)));
   } else if (datos.servicios.some((s) => s.tipoPrecio === 'presupuesto')) {
     referencia.textContent = 'Pide presupuesto';
   } else {

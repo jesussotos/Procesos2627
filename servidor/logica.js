@@ -137,7 +137,7 @@ function webValida(valor) {
   } catch (error) {
     throw errorDe('La web no tiene un formato válido', 400);
   }
-  if (!['http:', 'https:'].includes(url.protocol) || !url.hostname.includes('.')) {
+  if (!['http:', 'https:'].includes(url.protocol) || !url.hostname.includes('.') || url.username || url.password) {
     throw errorDe('La web no tiene un formato válido', 400);
   }
   return limpio;
@@ -269,6 +269,16 @@ function aServicioPublico(fila) {
     presupuestoGratis: booleano(fila.presupuesto_gratis),
     precioVisita: euros(fila.visita_centimos)
   };
+}
+
+// Precio de referencia: el servicio más barato con importe; en empate, el primero de la lista
+function precioDeReferencia(servicios) {
+  let elegido = null;
+  servicios.forEach((s) => {
+    if (!['fijo', 'hora', 'unidad', 'desde'].includes(s.tipoPrecio) || s.importe === null) return;
+    if (elegido === null || s.importe < elegido.importe) elegido = s;
+  });
+  return elegido && { importe: elegido.importe, tipoPrecio: elegido.tipoPrecio, unidad: elegido.unidad || null };
 }
 
 // Perfil del profesional que hace la petición, o error si aún no lo ha creado
@@ -969,7 +979,7 @@ const logica = {
         contacto: mediosDeContacto(perfil),
         sectores: (sectores[fila.id] || []).map(({ nombre, especialidad }) => ({ nombre, especialidad })),
         ciudades: (ciudades[fila.id] || []).map(({ id, nombre, provincia }) => ({ id, nombre, provincia })),
-        precioReferencia: fila.referencia === null ? null : fila.referencia / 100,
+        precioReferencia: precioDeReferencia(coincidentes),
         serviciosCoincidentes: coincidentes.length,
         servicios: coincidentes.slice(0, SERVICIOS_POR_RESULTADO)
       };

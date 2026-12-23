@@ -1,4 +1,5 @@
-// Formato de los precios de un servicio. Lo comparten «Mi perfil» y, más adelante, el buscador y la ficha pública.
+// Formato de los precios de un servicio. Lo comparten «Mi perfil», el buscador y la ficha pública.
+// Es el único sitio con el formato del importe y su unidad.
 // Los importes llegan en euros desde la API (en la base de datos se guardan en céntimos, D-25).
 const Precio = (() => {
   const TIPOS = {
@@ -27,13 +28,22 @@ const Precio = (() => {
     return `${formato.format(importe)} €`;
   }
 
+  // Importe con su unidad, sin «desde»: «45,50 €», «25 €/hora», «22 €/m²». Único sitio con este formato.
+  function importeConUnidad(servicio) {
+    switch (servicio.tipoPrecio) {
+      case 'hora': return `${euros(servicio.importe)}/hora`;
+      case 'unidad': return `${euros(servicio.importe)}/${servicio.unidad}`;
+      default: return euros(servicio.importe); // fijo y desde
+    }
+  }
+
   // «45,50 €», «25 €/hora», «22 €/m²», «desde 3.000 €», «A consultar», «Presupuesto cerrado gratis»...
   function texto(servicio) {
     switch (servicio.tipoPrecio) {
-      case 'fijo': return euros(servicio.importe);
-      case 'hora': return `${euros(servicio.importe)}/hora`;
-      case 'unidad': return `${euros(servicio.importe)}/${servicio.unidad}`;
-      case 'desde': return `desde ${euros(servicio.importe)}`;
+      case 'fijo':
+      case 'hora':
+      case 'unidad': return importeConUnidad(servicio);
+      case 'desde': return `desde ${importeConUnidad(servicio)}`;
       case 'consultar': return 'A consultar';
       case 'presupuesto':
         if (servicio.presupuestoGratis) return 'Presupuesto gratis';
@@ -50,11 +60,18 @@ const Precio = (() => {
     return servicio.ivaIncluido ? 'IVA incluido' : 'IVA no incluido';
   }
 
-  // Precio de referencia (apartado 4.4): el menor importe entre los servicios que tienen uno
+  // Precio de referencia (apartado 4.4): el servicio de menor importe entre los que tienen uno
+  // (el primero en caso de empate), o null si ninguno lo tiene
   function referencia(servicios) {
-    const importes = servicios.filter(s => CON_IMPORTE.includes(s.tipoPrecio)).map(s => s.importe);
-    return importes.length ? Math.min(...importes) : null;
+    let elegido = null;
+    servicios.forEach((s) => {
+      if (!CON_IMPORTE.includes(s.tipoPrecio) || typeof s.importe !== 'number') return;
+      if (elegido === null || s.importe < elegido.importe) elegido = s;
+    });
+    return elegido;
   }
 
-  return { TIPOS, CON_IMPORTE, euros, texto, iva, referencia };
+  return { TIPOS, CON_IMPORTE, euros, importeConUnidad, texto, iva, referencia };
 })();
+
+if (typeof module !== 'undefined') module.exports = Precio;
