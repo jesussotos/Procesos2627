@@ -484,14 +484,15 @@ const logica = {
       // Si el correo no sale, deshacemos el alta para que el usuario pueda volver a intentarlo.
       // Una cuenta eliminada vuelve a eliminada. Una pendiente caducada recupera su contraseña y su
       // enlace caducado de antes: así no queda un enlace nuevo sin enviar y el reintento sigue
-      // entrando por la renovación
+      // entrando por la renovación. Solo si nadie la ha cambiado mientras tanto (por ejemplo,
+      // su dueño entrando con Google): en ese caso se queda como la dejó él
       if (pendienteCaducada) {
-        await datos.reactivar(existe.id, {
+        await datos.restaurarSiNoCambio(existe.id, {
           password: existe.password,
           rol: existe.rol,
           tokenConfirmacion: existe.token_confirmacion,
           tokenExpira: existe.token_expira
-        });
+        }, tokenConfirmacion);
       } else if (existe) {
         await datos.marcarEliminado(existe.id);
       } else {
@@ -618,10 +619,10 @@ const logica = {
       });
       console.log(`[google] Cuenta ${usuario.email} reactivada con Google`);
     }
-    // Cuenta pendiente: quien la registró no demostró ser dueño del correo, así que su
-    // contraseña se anula en la misma escritura que la activa. Si ya estaba activa, se conserva.
-    const passwordNueva = usuario.estado === 'pendiente' ? await passwordInutilizable() : undefined;
-    await datos.vincularGoogle(usuario.id, googleId, passwordNueva);
+    // Cuenta no activa: quien la registró no demostró ser dueño del correo, así que su
+    // contraseña se anula. Es la propia escritura la que decide según el estado de la fila en ese
+    // momento: si ya está activa se conserva, si no (aunque haya cambiado entre medias) se anula.
+    await datos.vincularGoogle(usuario.id, googleId, await passwordInutilizable());
 
     usuario = await datos.buscarPorId(usuario.id);
     return emitirSesion(usuario);
