@@ -144,14 +144,18 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 
 ## Revisión de seguridad del hito
 - **Inicio:** 2026-12-23
-- **Aprobada:**
-- **Vueltas:** 0 de 3
+- **Aprobada:** 2026-12-23
+- **Vueltas:** 1 de 3
 
 Fallos que encontró seguridad y tarea 2.4 si hizo falta (vuelta, fallo y arreglo):
+- Vuelta 1: aprobado sin fallos graves; no hace falta la tarea 2.4. Seguridad probó XSS en la unidad, la web y los mensajes; que el token solo va en peticiones con sesión a rutas `/api/...` del mismo origen; el 401; RNF-11; más de 20 formas de colar credenciales o esquemas en la web; y reprodujo en memoria las dos carreras de la 2.3, que quedan cerradas.
+- Menor (código): `webValida` acepta credenciales vacías (`@ejemplo.com`, `https://@ejemplo.com`, `:@ejemplo.com`) y las guarda con la `@`. No sirven para engañar porque la ficha solo enseña el dominio. Arreglo propuesto: rechazar cualquier `@` en la parte de autoridad.
+- Menor (fuera de alcance, decidido por Jesús): la vuelta atrás de una cuenta eliminada (`marcarEliminado`) y de un alta nueva (`eliminarPorEmail`) puede deshacer una cuenta que su dueño acaba de activar con Google si justo falla el correo. No da acceso al atacante. Arreglo propuesto: la misma condición sobre `token_confirmacion`.
+- Deuda anterior: login CSRF con `acceso.html#google=<JWT del atacante>` (deja a la víctima dentro de la cuenta del atacante); los registros por consola llevan el email completo.
 
 ## Terminado cuando
-- [ ] Todas las tareas están aprobadas, seguridad ha aprobado el hito y `npm test` pasa.
-- [ ] `test/arquitectura.test.js` pasa sin ninguna excepción de `fetch`.
+- [ ] Todas las tareas están aprobadas, seguridad ha aprobado el hito y `npm test` pasa. Aprobadas y con seguridad, sí; `npm test` da 176 de 177 en este equipo porque la prueba 62 de la lógica supera el límite de 5 s (tarda ~8,5 s; pasa con `--testTimeout=60000`).
+- [x] `test/arquitectura.test.js` pasa sin ninguna excepción de `fetch`.
 - [ ] Jesús ha hecho la comprobación a mano de la tarea 2.1.
 - [ ] Jesús lo ha subido e integrado, y lo ha probado en la web publicada.
 - [ ] Los issues #31, #37 y #40 están cerrados.
