@@ -35,7 +35,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 | ID | Tarea | Responsable | Puntos | Creada | Inicio | Aprobada | Integrada | Vueltas | PR |
 |---|---|---|---|---|---|---|---|---|---|
 | 2.1 | Todas las llamadas al servidor en la capa de comunicación (#31) | agentes | 5 | 2026-12-20 | 2026-12-23 | 2026-12-23 | | 2 | |
-| 2.2 | Precio «desde» con su unidad (#40) y web sin credenciales (#37) | agentes | 2 | 2026-12-20 | 2026-12-23 | | | 0 | |
+| 2.2 | Precio «desde» con su unidad (#40) y web sin credenciales (#37) | agentes | 2 | 2026-12-20 | 2026-12-23 | 2026-12-23 | | 2 | |
 | 2.3 | Casos raros de cuentas y errata de arquitectura | agentes | 2 | 2026-12-20 | | | | 0 | |
 
 - **Puntos:** 1 = trivial, 2 = pequeña, 3 = media, 5 = grande, 8 = hay que dividirla. Se fijan antes de empezar y no se cambian después.
@@ -84,7 +84,7 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 ## Tarea 2.2: precio «desde» con su unidad (#40) y web sin credenciales (#37)
 - **Sensible:** no
 - **Bucle:** ligero
-- **Estado:** en curso (commit de partida `992b566`)
+- **Estado:** aprobada (commit de partida `992b566`)
 
 **Interfaz (aprobada por Jesús el 2026-12-23):**
 - Servidor: en `logica.buscarProfesionales`, `precioReferencia` de cada resultado pasa de número a `{ importe, tipoPrecio, unidad }` o `null`. Es el servicio más barato entre los que cumplen los filtros; en empate, el primero de la lista del profesional. La prueba 62 de `test/logica.test.js` pasa a mirar `precioReferencia.importe`.
@@ -93,20 +93,24 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 - Pruebas: `test/precio.test.js` (nuevo; `precio.js` se exporta con `module.exports`) y `test/logica.test.js` para la web. Sin dependencias nuevas.
 
 Criterios de aceptación del #40 (opción 1 del issue):
-- [ ] El precio de referencia de cada profesional en el buscador sigue siendo el servicio más barato, pero se muestra **con su unidad**: «desde 25 €/hora», «desde 22 €/m²» o «desde 40 €» si es fijo o «desde».
-- [ ] Se usa el mismo formato de precio que ya existe en `cliente/precio.js`. No se crea otro.
-- [ ] La vista previa de «Mi perfil» muestra lo mismo que el buscador.
-- [ ] El orden por precio no cambia.
+- [x] El precio de referencia de cada profesional en el buscador sigue siendo el servicio más barato, pero se muestra **con su unidad**: «desde 25 €/hora», «desde 22 €/m²» o «desde 40 €» si es fijo o «desde».
+- [x] Se usa el mismo formato de precio que ya existe en `cliente/precio.js`. No se crea otro.
+- [x] La vista previa de «Mi perfil» muestra lo mismo que el buscador.
+- [x] El orden por precio no cambia.
 - [ ] Al terminar, el #40 se cierra con el PR del hito.
 
 Criterios de aceptación del #37:
-- [ ] El campo web rechaza direcciones con usuario o contraseña, como `usuario@ejemplo.com` o `https://user:pw@ejemplo.com`, con el mensaje «La web no tiene un formato válido».
-- [ ] Se siguen aceptando dominios sin protocolo (`ejemplo.com`) y direcciones `http` y `https` válidas.
-- [ ] Hay pruebas para cada caso. Al terminar, el #37 se cierra con el PR del hito.
+- [x] El campo web rechaza direcciones con usuario o contraseña, como `usuario@ejemplo.com` o `https://user:pw@ejemplo.com`, con el mensaje «La web no tiene un formato válido».
+- [x] Se siguen aceptando dominios sin protocolo (`ejemplo.com`) y direcciones `http` y `https` válidas.
+- [x] Hay pruebas para cada caso.
+- [ ] Al terminar, el #37 se cierra con el PR del hito.
 
 Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 - Vuelta 1, revisor (Sonnet), código (grave): `precioDeReferencia` repite la lista de tipos con importe en vez de usar `TIPOS_CON_IMPORTE` de `logica.js`.
 - Vuelta 1, revisor (menores, pruebas): no hay prueba de que un sector inactivo o el filtro por sector no cuentan para `precioReferencia`; la tarjeta y la vista previa no tienen prueba de DOM (no hay entorno de navegador). La regla de elegir el más barato está en el cliente (vista previa) y en el servidor.
+- Vuelta 2: el programador usó `TIPOS_CON_IMPORTE`. El orquestador ajustó la sección del buscador de `docs/arquitectura.md`. Aprobada por el revisor (Sonnet).
+- Menor (revisor): `Precio.referencia` comprueba `typeof importe === 'number'` y el servidor `importe !== null`; sin efecto real.
+- Deuda anterior (revisor): `CON_IMPORTE` de `cliente/precio.js` repite `TIPOS_CON_IMPORTE` del servidor.
 
 ## Tarea 2.3: casos raros de cuentas y errata de arquitectura
 - **Sensible:** sí
