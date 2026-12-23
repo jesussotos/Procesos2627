@@ -622,7 +622,7 @@ describe('Pruebas unitarias de la capa de lógica', () => {
       contacto: ['telefono'],
       fotos: [],
       totalFotos: 0,
-      precioReferencia: 40
+      precioReferencia: expect.objectContaining({ importe: 40, tipoPrecio: 'fijo' })
     }));
     expect((await logica.obtenerPerfil(usuario)).publicacion).toEqual({ publicado: true, faltan: [] });
   });
@@ -700,7 +700,7 @@ describe('Pruebas unitarias de la capa de lógica', () => {
     expect(ascendente.slice(2).sort()).toEqual(['Consulta', 'Presupuesto']);
     const descendente = await nombres('precio-desc');
     expect(descendente.slice(0, 2)).toEqual(['Medio', 'Barato']);
-    expect((await buscar()).resultados[0].precioReferencia).toBe(20);
+    expect((await buscar()).resultados[0].precioReferencia).toEqual(expect.objectContaining({ importe: 20, tipoPrecio: 'hora' }));
     expect(await nombres('recientes')).toHaveLength(4);
   });
 
@@ -713,7 +713,7 @@ describe('Pruebas unitarias de la capa de lógica', () => {
     expect(primera).toEqual(expect.objectContaining({ total: 21, paginas: 2, pagina: 1 }));
     expect(primera.resultados).toHaveLength(20);
     expect(segunda.resultados).toHaveLength(1);
-    expect(segunda.resultados[0].precioReferencia).toBe(30);
+    expect(segunda.resultados[0].precioReferencia.importe).toBe(30);
   });
 
   test('63. RF-18 Error: Ciudad obligatoria y parámetros no válidos', async () => {
