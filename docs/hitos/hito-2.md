@@ -143,7 +143,7 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 - Deuda anterior (revisor): `datos.reactivar` escribe sin comprobar el estado; un registro que leyó una pendiente caducada o eliminada puede escribir después de que el dueño entre con Google y dejarla pendiente con la contraseña del atacante. No da acceso, pero deja al dueño fuera hasta que vuelva a entrar con Google. Dos renovaciones simultáneas envían dos correos (ya en 1.6).
 
 ## Revisión de seguridad del hito
-- **Inicio:**
+- **Inicio:** 2026-12-23
 - **Aprobada:**
 - **Vueltas:** 0 de 3
 
