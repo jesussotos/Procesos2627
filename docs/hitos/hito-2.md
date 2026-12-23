@@ -115,7 +115,7 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 ## Tarea 2.3: casos raros de cuentas y errata de arquitectura
 - **Sensible:** sí
 - **Bucle:** completo
-- **Estado:** en curso (commit de partida: el de este registro)
+- **Estado:** en curso (commit de partida `4fb9d7e`)
 
 **Contexto:** fallos menores que apuntó seguridad en las tareas 1.5 y 1.6 del hito 1. Están descritos en `docs/hitos/hito-1.md`.
 
@@ -124,6 +124,7 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 - Vuelta atrás: `datos.restaurarSiNoCambio(id, anterior, tokenEsperado)` restaura con `WHERE id = ? AND token_confirmacion = ?` y devuelve `true` o `false`. `registrarUsuario` la usa al renovar un enlace caducado si falla el correo. El mensaje al usuario no cambia.
 - Alcance: solo la renovación del enlace caducado, como dice el criterio. La vuelta atrás de una cuenta eliminada (`marcarEliminado`) y de un alta nueva (`eliminarPorEmail`) tiene el mismo problema y queda pendiente de que Jesús decida.
 - Pruebas: orden forzado con el correo falso y `jest.spyOn` sobre `datos`, en `test/acceso-google.test.js` y `test/confirmacion.test.js`.
+- Decisión de Jesús (2026-12-23): la prueba antigua C5 exigía que `vincularGoogle` se llamara sin contraseña en una cuenta activa, en contra de esta interfaz. Se cambia solo esa línea para comprobar que recibe la contraseña inutilizable. El resto de C5 (la contraseña de la cuenta activa sigue sirviendo) no cambia.
 
 Criterios de aceptación:
 - [ ] **Google (1.5):** al entrar con Google en una cuenta que no está activa (pendiente o eliminada), su contraseña se anula siempre, aunque otro registro haya cambiado la cuenta entre medias. Una cuenta activa conserva su contraseña, como ahora.
