@@ -325,19 +325,13 @@ module.exports = {
     return buscarUno(`SELECT ${COLUMNAS} FROM usuarios WHERE google_id = ?`, [googleId]);
   },
 
-  // RF-04: vincula la cuenta de Google y la deja activa (Google ya ha verificado el correo)
-  // Si se pasa password, el mismo UPDATE la sustituye; si no, se conserva la que había
-  vincularGoogle: async (id, googleId, password) => {
-    if (password !== undefined) {
-      await consultar(
-        "UPDATE usuarios SET google_id = ?, estado = 'activo', password = ?, token_confirmacion = NULL, token_expira = NULL WHERE id = ?",
-        [googleId, password, id]
-      );
-      return;
-    }
+  // RF-04: vincula la cuenta de Google y la deja activa (Google ya ha verificado el correo).
+  // Un solo UPDATE: si la fila no está activa en el momento de escribir, su contraseña se
+  // sustituye por passwordSiNoActiva; si ya lo está, se conserva. Así no depende de una lectura previa.
+  vincularGoogle: async (id, googleId, passwordSiNoActiva) => {
     await consultar(
-      "UPDATE usuarios SET google_id = ?, estado = 'activo', token_confirmacion = NULL, token_expira = NULL WHERE id = ?",
-      [googleId, id]
+      "UPDATE usuarios SET google_id = ?, password = CASE WHEN estado = 'activo' THEN password ELSE ? END, estado = 'activo', token_confirmacion = NULL, token_expira = NULL WHERE id = ?",
+      [googleId, passwordSiNoActiva, id]
     );
   },
 
@@ -362,13 +356,22 @@ module.exports = {
   },
 
   // Reactivación de una cuenta eliminada (RN-11): misma fila, datos nuevos y pendiente de confirmar.
-  // También sirve para renovar una cuenta pendiente con el enlace caducado y para restaurar
-  // su estado anterior si falla el envío del correo.
+  // También sirve para renovar una cuenta pendiente con el enlace caducado.
   reactivar: async (id, usuario) => {
     await consultar(
       "UPDATE usuarios SET password = ?, rol = ?, estado = 'pendiente', token_confirmacion = ?, token_expira = ? WHERE id = ?",
       [usuario.password, usuario.rol || 'profesional', usuario.tokenConfirmacion, usuario.tokenExpira, id]
     );
+  },
+
+  // Vuelta atrás de la renovación de un enlace caducado: solo restaura si el enlace sigue siendo
+  // el que se puso al renovar (nadie ha tocado la cuenta). Devuelve true si restauró.
+  restaurarSiNoCambio: async (id, anterior, tokenEsperado) => {
+    const resultado = await consultar(
+      "UPDATE usuarios SET password = ?, rol = ?, estado = 'pendiente', token_confirmacion = ?, token_expira = ? WHERE id = ? AND token_confirmacion = ?",
+      [anterior.password, anterior.rol, anterior.tokenConfirmacion, anterior.tokenExpira, id, tokenEsperado]
+    );
+    return resultado.rowsAffected > 0;
   },
 
   // Borrado físico: solo para deshacer un alta cuyo correo no se pudo enviar

@@ -17,9 +17,9 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 | 1.1 | Renovar claves expuestas (#29) | Jesús | 2 | 2026-12-16 | | | | - | - |
 | 1.2 | Integrar los emails sin mayúsculas (#33) | Jesús | 1 | 2026-12-16 | 2026-12-16 | 2026-12-16 | 2026-12-16 | - | #38 |
 | 1.3 | Integrar el enlace de WhatsApp (#32) | Jesús | 1 | 2026-12-16 | 2026-12-16 | 2026-12-16 | 2026-12-16 | - | #36 |
-| 1.4 | Actualizar dependencias vulnerables | agentes | 2 | 2026-12-16 | 2026-12-16 | 2026-12-16 | | 1 | |
-| 1.5 | Robo de cuenta al entrar con Google | agentes | 3 | 2026-12-16 | 2026-12-16 | 2026-12-16 | | 1 | |
-| 1.6 | Cuenta bloqueada si caduca el enlace | agentes | 3 | 2026-12-16 | 2026-12-16 | 2026-12-16 | | 2 | |
+| 1.4 | Actualizar dependencias vulnerables | agentes | 2 | 2026-12-16 | 2026-12-16 | 2026-12-16 | 2026-12-17 | 1 | #43 |
+| 1.5 | Robo de cuenta al entrar con Google | agentes | 3 | 2026-12-16 | 2026-12-16 | 2026-12-16 | 2026-12-17 | 1 | #44 |
+| 1.6 | Cuenta bloqueada si caduca el enlace | agentes | 3 | 2026-12-16 | 2026-12-16 | 2026-12-16 | 2026-12-17 | 2 | #45 |
 
 - **Puntos:** 1 = trivial, 2 = pequeña, 3 = media, 5 = grande, 8 = hay que dividirla. Se fijan antes de empezar y no se cambian después.
 - **Integrada:** la fecha en la que entra en `main`. En la 1.1, la fecha en la que las claves nuevas funcionan en producción.

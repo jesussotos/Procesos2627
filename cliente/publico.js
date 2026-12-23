@@ -5,16 +5,13 @@ async function pintarAccesoBarra() {
   if (!enlace) return;
   enlace.textContent = 'Acceso profesionales';
   enlace.href = '/acceso.html';
-  const token = localStorage.getItem('jwt_token');
-  if (!token) return;
+  if (!Rest.sesion.token()) return;
   try {
-    const res = await fetch('/api/usuarios/me', { headers: { 'Authorization': `Bearer ${token}` } });
-    if (!res.ok) return;
-    const { usuario } = await res.json();
+    const { usuario } = await Rest.conSesion('GET', '/api/usuarios/me');
     enlace.textContent = usuario.rol === 'admin' ? 'Administración' : 'Mi perfil';
     enlace.href = usuario.rol === 'admin' ? '/admin.html' : '/dashboard.html';
   } catch (error) {
-    // sin conexión: se queda el acceso normal
+    // sin conexión o sesión no válida: se queda el acceso normal
   }
 }
 
@@ -69,7 +66,8 @@ function textoZona(ciudades, primera = null) {
 // del buscador y en la ficha de ejemplo del acceso, para que el profesional vea exactamente lo que
 // verá el cliente. Necesita precio.js.
 //   datos: { nombreComercial, logo, zona, fotos, totalFotos, descripcion, sectores: [{ nombre, especialidad }],
-//            contacto: ['telefono' | 'whatsapp' | 'email' | 'web'], servicios, totalServicios, precioReferencia }
+//            contacto: ['telefono' | 'whatsapp' | 'email' | 'web'], servicios, totalServicios,
+//            precioReferencia: { importe, tipoPrecio, unidad } del servicio más barato, o null }
 //   opciones.href: si se indica, la tarjeta es un enlace (resultados del buscador)
 //   opciones.previa: muestra textos de ayuda donde falta información
 const ETIQUETAS_CONTACTO = { telefono: 'Teléfono', whatsapp: 'WhatsApp', email: 'Correo', web: 'Web' };
@@ -168,7 +166,7 @@ function crearTarjeta(datos, { href = null, previa = false } = {}) {
   const pie = crear('div', 'ficha-pie');
   const referencia = crear('span');
   if (datos.precioReferencia !== null && datos.precioReferencia !== undefined) {
-    referencia.append('desde ', crear('strong', '', Precio.euros(datos.precioReferencia)));
+    referencia.append('desde ', crear('strong', '', Precio.importeConUnidad(datos.precioReferencia)));
   } else if (datos.servicios.some((s) => s.tipoPrecio === 'presupuesto')) {
     referencia.textContent = 'Pide presupuesto';
   } else {

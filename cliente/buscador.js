@@ -23,7 +23,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // --- Oficios (RF-17): desplegable y atajos ---
   try {
-    const sectores = await (await fetch('/api/sectores')).json();
+    const sectores = await Rest.publico('GET', '/api/sectores');
     sectores.forEach(sector => {
       const opcion = document.createElement('option');
       opcion.value = sector.id;
@@ -80,8 +80,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   async function pedirCiudades(texto) {
-    const res = await fetch(`/api/ciudades?q=${encodeURIComponent(texto)}`);
-    return res.ok ? res.json() : [];
+    return Rest.publico('GET', `/api/ciudades?q=${encodeURIComponent(texto)}`);
   }
 
   function pintarSugerencias() {
@@ -174,9 +173,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     mostrarMensaje('');
     document.getElementById('resultados').classList.add('cargando');
     try {
-      const res = await fetch(`/api/profesionales?${consulta}`);
-      const datos = await res.json();
-      if (!res.ok) throw new Error(datos.error || 'No se pudo hacer la búsqueda');
+      const datos = await Rest.publico('GET', `/api/profesionales?${consulta}`);
       pintarResultados(datos);
     } catch (error) {
       mostrarMensaje(error.message);

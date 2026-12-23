@@ -12,15 +12,6 @@ const importa = (codigo, modulo) => new RegExp(`(require\\(|from\\s+)['"]${modul
 const SQL = /\b(SELECT\s[\s\S]{1,300}?\sFROM|INSERT\s+(OR\s+\w+\s+)?INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|(CREATE|ALTER|DROP)\s+TABLE)\s/;
 const FETCH = /\bfetch\s*\(/;
 
-// Pendientes del issue #31. Esta lista solo puede encoger: no añadas archivos.
-const FETCH_PENDIENTE = {
-  'cliente/admin.js': 1,
-  'cliente/buscador.js': 3,
-  'cliente/ficha.js': 1,
-  'cliente/perfil.js': 3,
-  'cliente/publico.js': 1
-};
-
 describe('Arquitectura en capas', () => {
   test('Solo datos.js contiene SQL y usa el cliente de la base de datos', () => {
     const culpables = archivosJs('servidor').filter((a) => a !== 'servidor/datos.js')
@@ -44,13 +35,25 @@ describe('Arquitectura en capas', () => {
     expect(['express', './api', './logica'].filter((m) => importa(codigo, m))).toEqual([]);
   });
 
-  test('En el cliente, fetch solo está en rest.js (salvo lo pendiente del #31)', () => {
+  test('En el cliente, fetch solo está en rest.js', () => {
     const encontrados = {};
     for (const archivo of archivosJs('cliente').filter((a) => a !== 'cliente/rest.js')) {
       const veces = (leer(archivo).match(/\bfetch\s*\(/g) || []).length;
       if (veces > 0) encontrados[archivo] = veces;
     }
-    // Si has quitado llamadas, baja el número o borra la línea de FETCH_PENDIENTE
-    expect(encontrados).toEqual(FETCH_PENDIENTE);
+    expect(encontrados).toEqual({});
+  });
+
+  test('rest.js no toca la pantalla: ni document ni window', () => {
+    const codigo = leer('cliente/rest.js');
+    expect(/\bdocument\b/.test(codigo)).toBe(false);
+    expect(/\bwindow\b/.test(codigo)).toBe(false);
+  });
+
+  test('La pantalla de acceso vive en acceso.js, no en rest.js', () => {
+    expect(fs.existsSync(path.join(raiz, 'cliente/acceso.js'))).toBe(true);
+    const codigo = leer('cliente/rest.js');
+    expect(codigo).not.toMatch(/addEventListener/);
+    expect(codigo).not.toMatch(/getElementById/);
   });
 });

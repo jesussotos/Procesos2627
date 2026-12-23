@@ -1,7 +1,7 @@
 // «Mi perfil» del profesional: carga, edición y guardado del perfil (RF-11, RF-12, RF-13),
 // con una vista previa de la ficha y el progreso de lo que falta por completar.
 document.addEventListener('DOMContentLoaded', async () => {
-  const token = localStorage.getItem('jwt_token');
+  const token = Rest.sesion.token();
   const userInfo = document.getElementById('user-info');
   const mensajeDiv = document.getElementById('mensaje');
   const form = document.getElementById('form-perfil');
@@ -34,10 +34,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   let editandoServicio = null; // id del servicio que se edita, o null si es nuevo
 
   function cerrarSesion() {
-    localStorage.removeItem('jwt_token');
-    localStorage.removeItem('rol');
+    Rest.sesion.cerrar();
     window.location.href = '/acceso.html';
   }
+  // Sesión caducada: Rest ya la ha cerrado
+  Rest.alCaducarSesion(() => { window.location.href = '/acceso.html'; });
 
   function mostrarMensaje(texto, esExito = false, desplazar = true) {
     mensajeDiv.style.display = 'block';
@@ -46,23 +47,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (desplazar) mensajeDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  async function peticion(metodo, ruta, cuerpo) {
-    const opciones = { method: metodo, headers: { 'Authorization': `Bearer ${token}` } };
-    if (cuerpo !== undefined) {
-      opciones.headers['Content-Type'] = 'application/json';
-      opciones.body = JSON.stringify(cuerpo);
-    }
-    const res = await fetch(ruta, opciones);
-    const data = await res.json();
-    if (res.status === 401) cerrarSesion();
-    if (!res.ok) {
-      const error = new Error(data.error || 'Error en la petición');
-      error.status = res.status;
-      error.datos = data;
-      throw error;
-    }
-    return data;
-  }
+  const peticion = (metodo, ruta, cuerpo) => Rest.conSesion(metodo, ruta, cuerpo);
 
   document.getElementById('btn-logout').addEventListener('click', cerrarSesion);
 
@@ -71,8 +56,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!(await Interfaz.confirmar(e.currentTarget, { pregunta: '¿Eliminar tu cuenta?', si: 'Sí, eliminar' }))) return;
     try {
       await peticion('DELETE', '/api/usuarios/me');
-      localStorage.removeItem('jwt_token');
-      localStorage.removeItem('rol');
+      Rest.sesion.cerrar();
       window.location.href = '/acceso.html?cuenta=eliminada';
     } catch (error) {
       mostrarMensaje(error.message);
@@ -195,8 +179,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     esperaBusqueda = setTimeout(async () => {
       const numero = ++ultimaBusqueda;
       try {
-        const res = await fetch(`/api/ciudades?q=${encodeURIComponent(texto)}`);
-        const ciudades = await res.json();
+        const ciudades = await Rest.publico('GET', `/api/ciudades?q=${encodeURIComponent(texto)}`);
         if (numero !== ultimaBusqueda) return; // llegó tarde una búsqueda anterior
         listaSugerencias.replaceChildren();
         if (ciudades.length === 0) {
@@ -214,7 +197,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
         listaSugerencias.hidden = false;
       } catch (error) {
-        cerrarSugerencias();
+        if (numero === ultimaBusqueda) cerrarSugerencias(); // una respuesta tardía no toca las sugerencias
       }
     }, 200);
   });
@@ -265,17 +248,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     return blob;
   }
 
-  async function subirImagen(metodo, ruta, blob) {
-    const res = await fetch(ruta, {
-      method: metodo,
-      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': blob.type },
-      body: blob
-    });
-    const data = await res.json();
-    if (res.status === 401) cerrarSesion();
-    if (!res.ok) throw new Error(data.error || 'No se pudo subir la imagen');
-    return data;
-  }
+  const subirImagen = (metodo, ruta, blob) => Rest.subirImagen(metodo, ruta, blob);
 
   // Iniciales del nombre comercial, para cuando no hay logo
   function iniciales() {
