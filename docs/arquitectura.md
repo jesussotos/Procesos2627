@@ -36,7 +36,7 @@ El navegador cruza la frontera mediante peticiones HTTP a `/api/...`. [servidor/
 |---|---|---|
 | POST | `/api/usuarios/registro` | Cualquier cliente |
 | POST | `/api/usuarios/login` | Cualquier cliente (solo cuentas confirmadas) |
-| GET | `/api/usuarios/confirmar?token=...` | Cualquier cliente con un token válido; redirige a `/?confirmacion=...` |
+| GET | `/api/usuarios/confirmar?token=...` | Cualquier cliente con un token válido; redirige a `/acceso.html?confirmacion=...` |
 | GET | `/api/oauth/google` | Cualquier cliente; redirige a Google (RF-04) |
 | GET | `/api/oauth/google/retorno?code=&state=` | Vuelta desde Google; redirige a `/acceso.html#google=<token>` o a `/acceso.html?google=error&motivo=...` |
 | GET | `/api/usuarios/me` | Usuario con sesión válida |
