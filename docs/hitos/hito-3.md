@@ -40,7 +40,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 | 3.1.1 | Reactivar una cuenta solo si no ha cambiado | agentes | 2 | 2026-12-26 | 2026-12-26 | 2026-12-26 | | 3 | |
 | 3.1.2 | Deshacer y activar cuentas solo si no han cambiado | agentes | 2 | 2026-12-26 | 2026-12-26 | 2026-12-26 | | 1 | |
 | 3.2 | Perfil del cliente | agentes | 3 | 2026-12-20 | 2026-12-26 | 2026-12-26 | | 1 | |
-| 3.3 | Límite de registros por conexión | agentes | 2 | 2026-12-20 | | | | 0 | |
+| 3.3 | Límite de registros por conexión | agentes | 2 | 2026-12-20 | 2026-12-26 | | | 0 | |
 | 3.4 | Pedir un servicio | agentes | 5 | 2026-12-20 | | | | 0 | |
 | 3.5 | Presupuesto, aceptación y rechazos | agentes | 5 | 2026-12-20 | | | | 0 | |
 | 3.6 | Confirmar, cambiar fechas, cancelar y terminar | agentes | 5 | 2026-12-20 | | | | 0 | |
@@ -243,24 +243,27 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 ## Tarea 3.3: límite de registros por conexión
 - **Sensible:** no
 - **Bucle:** ligero
-- **Estado:** pendiente
+- **Estado:** en curso
 
 Criterios de aceptación:
 - [ ] Desde una misma dirección IP se permiten **5 registros por hora**, de cliente o de profesional. El sexto se rechaza con un 429 y un mensaje que diga que se espere y lo intente más tarde.
-- [ ] Cuentan los intentos de registro que llegan al servidor, salgan bien o mal.
+- [ ] Cuentan los intentos de registro que llegan al servidor, salgan bien o mal. Los rechazados con el 429 no cuentan (aclarado por Jesús el 2026-12-26).
 - [ ] El límite usa la IP real del visitante en Cloud Run, que está detrás de un proxy, y no la del proxy.
 - [ ] El inicio de sesión, la confirmación de cuenta y la búsqueda no tienen este límite.
 - [ ] Si hace falta una dependencia nueva, el orquestador lo pregunta antes (regla de `CLAUDE.md`).
 
 Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 
-### Notas para la tarea 3.3
-- La interfaz está **sin proponer ni aprobar**. Hay que enseñársela a Jesús antes de lanzar al tester.
-- `POST /api/usuarios/registro`, en `api.js`, responde siempre 400 ante un error y no usa `error.status`: hay que tenerlo en cuenta para devolver el 429.
-- `api.js` no configura `trust proxy`, así que hoy `req.ip` en Cloud Run es la del proxy.
-- `test/api-cuentas.test.js` y `test/api-cliente.test.js` registran muchas cuentas por HTTP desde la misma IP. Con el límite de 5 por hora fallarían: la interfaz debe prever cómo se reinicia o se configura en las pruebas.
-- Un contador en memoria es propio de cada instancia de Cloud Run y se pierde al reiniciarla. Hay que decidir si basta o se guarda en la base.
-- El criterio solo habla del registro. Una cuenta nueva también se puede crear con Google: conviene preguntar a Jesús si cuenta.
+### Interfaz aprobada por Jesús (2026-12-26)
+- **Ruta:** solo cambia `POST /api/usuarios/registro`. Los 5 primeros intentos de una IP en una hora responden como antes (201 o 400). El sexto responde **429** con `{ error: 'Se han hecho demasiados registros desde esta conexión. Espera un poco e inténtalo más tarde' }`, sin crear la cuenta ni enviar el correo.
+- **Hora móvil:** cada intento deja de contar 60 minutos después de hacerse. Los rechazados con 429 no cuentan ni alargan la espera.
+- Cuentan también los datos incorrectos y el JSON mal formado: el límite se comprueba antes de leer el cuerpo.
+- Si la base falla al contar: 500 con un mensaje genérico, sin detalles internos y sin registrar a nadie.
+- **Las cuentas creadas con Google no cuentan.**
+- `api.js`: `trust proxy` a 1 (última dirección de `X-Forwarded-For`). `logica.js`: `comprobarLimiteRegistro(ip)`, que lanza el error con `status` 429. `datos.js`: `anotarIntentoRegistro(ip, ahora, desde, maximo)`, true si lo anota y false si ya hay `maximo` posteriores a `desde`; cuenta y anota en una sola operación atómica y borra los intentos caducados de todas las IP. `ahora` y `desde`, en milisegundos.
+- **Tabla nueva** `intentos_registro` (`id`, `ip`, `momento`). `limpiar()` la vacía.
+- **IPv6:** se cuenta por red `/64`. Una IPv4 escrita como IPv6 (`::ffff:1.2.3.4`) cuenta como esa IPv4.
+- **Pendiente tras desplegar:** confirmar en Cloud Run que la última dirección de `X-Forwarded-For` es la del visitante.
 
 ## Tarea 3.4: pedir un servicio
 - **Sensible:** sí
