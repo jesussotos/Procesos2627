@@ -223,4 +223,15 @@ Las decisiones D-07 a D-13 del dominio del Sprint 2 están en la especificación
 - **Consecuencia:** cambia lo que decían D-17 y D-34 sobre que toda cuenta nueva es `profesional`.
 - **Estado:** vigente.
 
+## D-38: Límite de registros por conexión
+
+- **Origen:** Hito 3, tarea 3.3.
+- **Qué se decidió:** Desde una misma IP se admiten 5 intentos de registro por hora móvil, salgan bien o mal. El sexto recibe un 429. Los rechazados no cuentan: si contaran, quien siguiera probando no se desbloquearía nunca.
+- **Dónde se guarda:** en la base de datos (`intentos_registro`). En memoria se perdería al reiniciar y cada instancia de Cloud Run llevaría su propia cuenta. La IP es un dato personal: cada intento nuevo borra los de más de una hora.
+- **Qué IP cuenta:** la última de `X-Forwarded-For`, que es la que debería añadir Cloud Run; las anteriores las puede inventar el visitante. En IPv6 se cuenta la red `/64`, porque una sola conexión dispone de muchísimas direcciones.
+- **Google:** las cuentas creadas con Google no cuentan, porque Google ya exige una cuenta verificada.
+- **Consecuencia:** quienes comparten conexión, por ejemplo la wifi de una clase, comparten también el límite.
+- **Pendiente:** confirmar tras desplegar que la última dirección de la cabecera es la del visitante.
+- **Estado:** vigente.
+
 Para cualquier motivo no citado aquí: **TODO(alumno): indicar la fuente concreta de la decisión.**
