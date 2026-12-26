@@ -38,8 +38,8 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 |---|---|---|---|---|---|---|---|---|---|
 | 3.1 | Cuentas de cliente y selector de tipo | agentes | 5 | 2026-12-20 | 2026-12-26 | 2026-12-26 | | 1 | |
 | 3.1.1 | Reactivar una cuenta solo si no ha cambiado | agentes | 2 | 2026-12-26 | 2026-12-26 | 2026-12-26 | | 3 | |
-| 3.1.2 | Deshacer y activar cuentas solo si no han cambiado | agentes | 2 | 2026-12-26 | | | | 0 | |
-| 3.2 | Perfil del cliente | agentes | 3 | 2026-12-20 | 2026-12-26 | | | 0 | |
+| 3.1.2 | Deshacer y activar cuentas solo si no han cambiado | agentes | 2 | 2026-12-26 | 2026-12-26 | | | 0 | |
+| 3.2 | Perfil del cliente | agentes | 3 | 2026-12-20 | 2026-12-26 | 2026-12-26 | | 1 | |
 | 3.3 | Límite de registros por conexión | agentes | 2 | 2026-12-20 | | | | 0 | |
 | 3.4 | Pedir un servicio | agentes | 5 | 2026-12-20 | | | | 0 | |
 | 3.5 | Presupuesto, aceptación y rechazos | agentes | 5 | 2026-12-20 | | | | 0 | |
@@ -183,7 +183,7 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 Añadida por Jesús el 2026-12-26. Se hace justo después de la 3.2.
 - **Sensible:** sí
 - **Bucle:** completo
-- **Estado:** pendiente
+- **Estado:** en curso
 
 Criterios de aceptación (aprobados por Jesús el 2026-12-26):
 - [ ] Si falla el correo al volver a registrar una cuenta eliminada, solo vuelve a eliminada si nadie la ha cambiado mientras tanto. Si su dueño ha entrado con Google, se queda activa como la dejó él.
@@ -205,7 +205,7 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 ## Tarea 3.2: perfil del cliente
 - **Sensible:** no
 - **Bucle:** ligero
-- **Estado:** en curso
+- **Estado:** aprobada (commit de partida `f7d7e42`)
 
 **Interfaz (aprobada por Jesús el 2026-12-26):**
 - Base de datos: tabla nueva `clientes` (`usuario_id` clave primaria, `nombre`, `telefono`, `ciudad_id`, `actualizado`), con `CREATE TABLE IF NOT EXISTS`.
@@ -219,16 +219,21 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 - Los datos de una cuenta eliminada se borran al reactivarla (D-17), con correo o con Google.
 
 Criterios de aceptación:
-- [ ] El cliente tiene una pantalla de perfil donde rellena y edita su **nombre**, **teléfono** y **ciudad**.
-- [ ] Los tres son obligatorios para guardar el perfil, pero no para registrarse.
-- [ ] La ciudad se elige del catálogo de municipios con el mismo autocompletado que usan los profesionales.
-- [ ] El teléfono sigue las mismas reglas que el del profesional: móvil español de 9 cifras o número con prefijo internacional.
-- [ ] El nombre tiene una longitud máxima, que propone el orquestador en la interfaz.
-- [ ] Mientras falte alguno de los tres datos, el cliente no puede enviar solicitudes, y la pantalla le dice qué le falta.
-- [ ] El cliente puede eliminar su cuenta, con la misma confirmación que usan hoy los profesionales.
-- [ ] Ningún dato del cliente aparece en el buscador ni en las fichas públicas.
+- [x] El cliente tiene una pantalla de perfil donde rellena y edita su **nombre**, **teléfono** y **ciudad**.
+- [x] Los tres son obligatorios para guardar el perfil, pero no para registrarse.
+- [x] La ciudad se elige del catálogo de municipios con el mismo autocompletado que usan los profesionales.
+- [x] El teléfono sigue las mismas reglas que el del profesional: móvil español de 9 cifras o número con prefijo internacional.
+- [x] El nombre tiene una longitud máxima, que propone el orquestador en la interfaz.
+- [x] Mientras falte alguno de los tres datos, el cliente no puede enviar solicitudes, y la pantalla le dice qué le falta.
+- [x] El cliente puede eliminar su cuenta, con la misma confirmación que usan hoy los profesionales.
+- [x] Ningún dato del cliente aparece en el buscador ni en las fichas públicas.
 
 Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+- Vuelta 1: aprobada por el revisor (Sonnet), sin fallos graves ni de seguridad. La parte del navegador la comprobó leyendo el código: falta la prueba a mano de Jesús en los dos perfiles.
+- El criterio de no poder enviar solicitudes con el perfil incompleto se cumple aquí solo en parte, según la interfaz: la pantalla dice qué falta. El bloqueo se hace en la 3.4, con el `completo` de `aPerfilCliente` en `logica.js`.
+- Menor (revisor, pruebas): ninguna prueba ejecuta `Campos.autocompletarCiudades` ni el formulario de `cliente.js`.
+- Menor (revisor, código), en `cliente.js`: compara con el texto «Comprobando sesión...» de `cliente.html`; sin red, al guardar o eliminar sale el mensaje del navegador en inglés (igual que en `perfil.js`); lo que se escriba antes de que llegue el perfil se sobrescribe.
+- Deuda anterior (revisor): si se elige una ciudad con otra búsqueda en espera, la lista de sugerencias puede volver a abrirse.
 
 ## Tarea 3.3: límite de registros por conexión
 - **Sensible:** no
