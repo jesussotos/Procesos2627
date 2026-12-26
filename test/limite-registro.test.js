@@ -391,17 +391,19 @@ describe('Criterio 4: el resto no tiene este límite', () => {
     for (let i = 0; i < 8; i += 1) {
       const login = await pedir('POST', '/api/usuarios/login', { ip: IP, cuerpo: { email, password: '123456' } });
       expect(login.status).toBe(200);
-      expect((await pedir('GET', '/api/profesionales', { ip: IP })).status).toBe(200);
-      expect((await pedir('GET', '/api/ciudades?q=madrid', { ip: IP })).status).toBe(200);
+      const ciudades = await pedir('GET', '/api/ciudades?q=madrid', { ip: IP });
+      expect(ciudades.status).toBe(200);
+      expect((await pedir('GET', `/api/profesionales?ciudad=${ciudades.cuerpo[0].id}`, { ip: IP })).status).toBe(200);
       expect((await pedir('GET', '/api/sectores', { ip: IP })).status).toBe(200);
     }
   });
 
   test('Inicios de sesión, confirmaciones y búsquedas no gastan registros', async () => {
+    const [ciudad] = (await pedir('GET', '/api/ciudades?q=madrid', { ip: IP })).cuerpo;
     for (let i = 0; i < 8; i += 1) {
       await pedir('POST', '/api/usuarios/login', { ip: IP, cuerpo: { email: 'nadie@example.com', password: '123456' } });
       await pedir('GET', '/api/usuarios/confirmar?token=inventado', { ip: IP });
-      await pedir('GET', '/api/profesionales', { ip: IP });
+      expect((await pedir('GET', `/api/profesionales?ciudad=${ciudad.id}`, { ip: IP })).status).toBe(200);
     }
     await agotar();
     esperarLimite(await registrar());
