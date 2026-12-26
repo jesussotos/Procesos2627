@@ -469,6 +469,96 @@ describe('Solo servicios que existen y están publicados (criterio 9)', () => {
     esperarError(await preparar(), 404, NO_DISPONIBLE);
     await esperarNadaGuardado();
   });
+
+  // Cada causa deja el servicio fuera de publicación cambiando una sola cosa
+  const sql = (sentencia, ...args) => mockBase.cliente.execute({ sql: sentencia, args });
+
+  // Segundo sector del mismo profesional, con su propio servicio: al desactivar el primero,
+  // el perfil sigue publicado gracias a este
+  async function conOtroSector() {
+    const otroSector = await logica.crearSector('Electricidad de prueba');
+    await logica.guardarPerfil(pro.usuario, {
+      nombreComercial: 'Fontanería Pérez',
+      telefono: '600333444',
+      sectores: [{ sectorId: sector.id, especialidad: 'General' }, { sectorId: otroSector.id, especialidad: 'General' }],
+      ciudades: [madrid.id]
+    });
+    return crearServicio(pro, { sectorId: otroSector.id, titulo: 'Enchufes', tipoPrecio: 'consultar' });
+  }
+
+  async function desactivarSector() {
+    const res = await pedir('PATCH', `/api/sectores/${sector.id}`, { token: admin.token, cuerpo: { activo: false } });
+    expect(res.status).toBe(200);
+  }
+
+  const PERFILES_NO_PUBLICADOS = [
+    ['sin ningún medio de contacto',
+      () => sql('UPDATE perfiles SET telefono = NULL, email_contacto = NULL, web = NULL, whatsapp = NULL WHERE id = ?', pro.perfilId)],
+    ['sin ciudades', () => sql('DELETE FROM perfil_ciudades WHERE perfil_id = ?', pro.perfilId)],
+    ['sin nombre comercial', () => sql("UPDATE perfiles SET nombre_comercial = '' WHERE id = ?", pro.perfilId)],
+    ['con su único sector desactivado', desactivarSector]
+  ];
+
+  test('Sector desactivado: su servicio da 404 y el del otro sector se sigue pudiendo pedir', async () => {
+    const otro = await conOtroSector();
+    expect((await preparar()).status).toBe(200);
+
+    await desactivarSector();
+
+    esperarError(await preparar(), 404, NO_DISPONIBLE);
+    esperarError(await solicitar({ fotos: [b64(JPG())] }), 404, NO_DISPONIBLE);
+    await esperarNadaGuardado();
+
+    expect((await preparar(otro.id)).status).toBe(200);
+    await solicitarBien({ servicioId: otro.id });
+  });
+
+  test.each(PERFILES_NO_PUBLICADOS)('Perfil no publicado, %s: 404 y no se guarda nada', async (_, despublicar) => {
+    expect((await preparar()).status).toBe(200);
+
+    await despublicar();
+
+    esperarError(await preparar(), 404, NO_DISPONIBLE);
+    esperarError(await solicitar({ fotos: [b64(JPG())] }), 404, NO_DISPONIBLE);
+    await esperarNadaGuardado();
+  });
+
+  // El guardado vuelve a comprobarlo, por si el servicio deja de estar disponible después de leerlo
+  const guardarDirecto = (servicioId) => datos.crearSolicitud({
+    clienteId: cli.usuario.id, servicioId, ciudadId: madrid.id, estado: 'pendiente',
+    descripcion: 'Gotea el grifo', direccion: 'Calle Secreta 7', dia: '2027-01-15', momento: ahora
+  }, [{ mime: 'image/jpeg', datos: JPG() }], 5);
+
+  test('datos.crearSolicitud con un servicio disponible: devuelve su id y escribe todo', async () => {
+    const id = await guardarDirecto(servicio.id);
+
+    expect(id).toEqual(expect.any(Number));
+    expect((await datos.buscarSolicitud(id)).estado).toBe('pendiente');
+    expect(await datos.fotosDeSolicitud(id)).toHaveLength(1);
+    expect(await datos.historialDeSolicitud(id)).toHaveLength(1);
+  });
+
+  test.each([
+    ['inexistente', async () => 999999],
+    ['de un sector desactivado', async () => {
+      await conOtroSector();
+      await desactivarSector();
+      return servicio.id;
+    }],
+    ['de un usuario sin confirmar', async () => {
+      await sql("UPDATE usuarios SET estado = 'pendiente' WHERE id = ?", pro.usuario.id);
+      return servicio.id;
+    }],
+    ...PERFILES_NO_PUBLICADOS.map(([causa, despublicar]) => [`de un perfil ${causa}`, async () => {
+      await despublicar();
+      return servicio.id;
+    }])
+  ])('datos.crearSolicitud con un servicio %s: null y no escribe nada', async (_, preparado) => {
+    const servicioId = await preparado();
+
+    expect(await guardarDirecto(servicioId)).toBeNull();
+    await esperarNadaGuardado();
+  });
 });
 
 describe('Sesión, rol y perfil (criterios 2 y 6)', () => {
