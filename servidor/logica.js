@@ -16,6 +16,8 @@ function secretoJwt() {
 }
 const VALIDEZ_TOKEN_CONFIRMACION_MS = 24 * 60 * 60 * 1000; // 24 horas
 
+const ENLACE_NO_VALIDO = 'El enlace de confirmación no es válido o ya se ha usado';
+
 // Error con código HTTP sugerido, para que la API responda 403/404 sin conocer las reglas
 // Única regla de caducidad del enlace de confirmación: sin fecha no caduca
 function enlaceCaducado(usuario) {
@@ -499,11 +501,11 @@ const logica = {
     };
 
     if (existe) {
-      // Si la cuenta ha cambiado desde que se leyó (su dueño ha entrado con Google o ha llegado
-      // otro registro), no se toca nada
       // D-17: una cuenta eliminada vuelve a empezar de cero, sin el perfil ni las imágenes de antes.
       // Una cuenta pendiente no tiene ni perfil ni imágenes, así que no hay nada que borrar
       const cambios = { ...datosCuenta, borrarDatosAnteriores: !pendienteCaducada };
+      // Si la cuenta ha cambiado desde que se leyó (su dueño ha entrado con Google o ha llegado
+      // otro registro), reactivar no toca nada
       if (!await datos.reactivar(existe.id, cambios, existe)) {
         throw new Error('El usuario ya existe');
       }
@@ -517,8 +519,9 @@ const logica = {
       // Si el correo no sale, deshacemos el alta para que el usuario pueda volver a intentarlo.
       // Una cuenta eliminada vuelve a eliminada. Una pendiente caducada recupera su contraseña y su
       // enlace caducado de antes: así no queda un enlace nuevo sin enviar y el reintento sigue
-      // entrando por la renovación. Solo si nadie la ha cambiado mientras tanto (por ejemplo,
-      // su dueño entrando con Google): en ese caso se queda como la dejó él
+      // entrando por la renovación. Un alta nueva se borra. En los tres casos, solo si nadie ha
+      // cambiado la cuenta mientras tanto (por ejemplo, su dueño entrando con Google): si no, se
+      // queda como está
       if (pendienteCaducada) {
         await datos.restaurarSiNoCambio(existe.id, {
           password: existe.password,
@@ -527,9 +530,9 @@ const logica = {
           tokenExpira: existe.token_expira
         }, tokenConfirmacion);
       } else if (existe) {
-        await datos.marcarEliminado(existe.id);
+        await datos.volverAEliminado(existe.id, tokenConfirmacion);
       } else {
-        await datos.eliminarPorEmail(email);
+        await datos.eliminarPorEmail(email, tokenConfirmacion);
       }
       console.error(`[registro] Error enviando confirmación a ${email}:`, error.message);
       throw new Error('No se pudo enviar el correo de confirmación. Inténtalo de nuevo más tarde');
@@ -547,13 +550,16 @@ const logica = {
 
     const usuario = await datos.buscarPorTokenConfirmacion(token);
     if (!usuario || usuario.estado !== 'pendiente') {
-      throw new Error('El enlace de confirmación no es válido o ya se ha usado');
+      throw new Error(ENLACE_NO_VALIDO);
     }
     if (enlaceCaducado(usuario)) {
       throw new Error('El enlace de confirmación ha caducado. Vuelve a registrarte con el mismo correo para recibir uno nuevo');
     }
 
-    await datos.confirmar(usuario.id);
+    // La cuenta puede haber cambiado desde que se leyó
+    if (!await datos.confirmar(usuario.id, token)) {
+      throw new Error(ENLACE_NO_VALIDO);
+    }
     console.log(`[confirmacion] Cuenta ${usuario.email} confirmada`);
     return { email: usuario.email };
   },
@@ -605,6 +611,8 @@ const logica = {
   //   anula (quien la registró no confirmó el correo) y el enlace de confirmación deja de servir.
   // - Cuenta eliminada: se reactiva desde cero con el tipo elegido, sin el perfil ni las imágenes de antes (RN-11, D-17).
   // - Email nuevo: se crea una cuenta activa del tipo elegido, sin contraseña utilizable.
+  // - Cuenta que se elimina mientras se entra: se queda eliminada y se rechaza (409); al reintentar
+  //   empieza de cero.
   // Si se entra, se entrega el mismo JWT que con usuario y contraseña.
   entrarConGoogle: async (codigo, rol) => {
     if (!google) {
@@ -658,17 +666,19 @@ const logica = {
         console.log(`[google] Cuenta ${usuario.email} reactivada con Google`);
       }
     }
-    // Cuenta no activa: quien la registró no demostró ser dueño del correo, así que su
+    // Cuenta pendiente: quien la registró no demostró ser dueño del correo, así que su
     // contraseña se anula. Es la propia escritura la que decide según el estado de la fila en ese
-    // momento: si ya está activa se conserva, si no (aunque haya cambiado entre medias) se anula.
+    // momento: si ya está activa se conserva, si está pendiente (aunque haya cambiado entre medias)
+    // se anula, y si está eliminada no se vincula.
     // Por lo mismo, el tipo de una cuenta activa lo comprueba la escritura: puede haberse activado
     // con otro tipo después de la lectura
     const vinculada = await datos.vincularGoogle(usuario.id, googleId, await passwordInutilizable(), rol);
 
     usuario = await datos.buscarPorId(usuario.id);
     if (!vinculada) {
-      // La fila puede haber desaparecido o vuelto a cambiar: entonces no hay tipo que nombrar
-      if (!usuario || usuario.rol === rol) {
+      // Solo se nombra el tipo de una cuenta activa de otro tipo: la fila puede haber desaparecido,
+      // haberse eliminado o haber vuelto a cambiar
+      if (!usuario || usuario.estado !== 'activo' || usuario.rol === rol) {
         throw errorDe('No se pudo completar el acceso con Google. Inténtalo de nuevo', 409);
       }
       throw errorDe(`Este correo ya está registrado como ${NOMBRES_DE_ROL[usuario.rol]}`, 409);

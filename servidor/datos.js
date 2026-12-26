@@ -349,12 +349,13 @@ module.exports = {
   },
 
   // RF-04: vincula la cuenta de Google y la deja activa (Google ya ha verificado el correo).
-  // Un solo UPDATE: si la fila no está activa en el momento de escribir, toma el rol pedido y su
-  // contraseña se sustituye por passwordSiNoActiva; si ya lo está, conserva la contraseña y solo se
-  // vincula si su rol es ese (D-37). Así no depende de una lectura previa. Devuelve true si vinculó.
+  // Un solo UPDATE: si la fila está pendiente en el momento de escribir, toma el rol pedido y su
+  // contraseña se sustituye por passwordSiNoActiva; si está activa, conserva la contraseña y solo se
+  // vincula si su rol es ese (D-37); si está eliminada no se toca. Así no depende de una lectura
+  // previa. Devuelve true si vinculó.
   vincularGoogle: async (id, googleId, passwordSiNoActiva, rol) => {
     const resultado = await consultar(
-      "UPDATE usuarios SET google_id = ?, rol = ?, password = CASE WHEN estado = 'activo' THEN password ELSE ? END, estado = 'activo', token_confirmacion = NULL, token_expira = NULL WHERE id = ? AND (estado <> 'activo' OR rol = ?)",
+      "UPDATE usuarios SET google_id = ?, rol = ?, password = CASE WHEN estado = 'activo' THEN password ELSE ? END, estado = 'activo', token_confirmacion = NULL, token_expira = NULL WHERE id = ? AND estado <> 'eliminado' AND (estado <> 'activo' OR rol = ?)",
       [googleId, rol, passwordSiNoActiva, id, rol]
     );
     return resultado.rowsAffected > 0;
@@ -364,12 +365,14 @@ module.exports = {
     return buscarUno(`SELECT ${COLUMNAS} FROM usuarios WHERE token_confirmacion = ?`, [token]);
   },
 
-  // Marca la cuenta como activa y anula el token para que no se pueda reutilizar
-  confirmar: async (id) => {
-    await consultar(
-      "UPDATE usuarios SET estado = 'activo', token_confirmacion = NULL, token_expira = NULL WHERE id = ?",
-      [id]
+  // Marca la cuenta como activa y anula el token para que no se pueda reutilizar. Solo si sigue
+  // pendiente con ese enlace. Devuelve true si la activó.
+  confirmar: async (id, tokenEsperado) => {
+    const resultado = await consultar(
+      "UPDATE usuarios SET estado = 'activo', token_confirmacion = NULL, token_expira = NULL WHERE id = ? AND estado = 'pendiente' AND token_confirmacion = ?",
+      [id, tokenEsperado]
     );
+    return resultado.rowsAffected > 0;
   },
 
   // Borrado lógico (RN-08): la fila se conserva, pero la cuenta deja de poder usarse
@@ -378,6 +381,16 @@ module.exports = {
       "UPDATE usuarios SET estado = 'eliminado', token_confirmacion = NULL, token_expira = NULL WHERE id = ?",
       [id]
     );
+  },
+
+  // Vuelta atrás de una reactivación cuyo correo no salió: solo si sigue pendiente con el enlace
+  // que se puso al reactivarla. Devuelve true si la dejó eliminada.
+  volverAEliminado: async (id, tokenEsperado) => {
+    const resultado = await consultar(
+      "UPDATE usuarios SET estado = 'eliminado', token_confirmacion = NULL, token_expira = NULL WHERE id = ? AND estado = 'pendiente' AND token_confirmacion = ?",
+      [id, tokenEsperado]
+    );
+    return resultado.rowsAffected > 0;
   },
 
   // Reactivación de una cuenta eliminada (RN-11): misma fila, datos nuevos y pendiente de confirmar.
@@ -414,9 +427,14 @@ module.exports = {
     return resultado.rowsAffected > 0;
   },
 
-  // Borrado físico: solo para deshacer un alta cuyo correo no se pudo enviar
-  eliminarPorEmail: async (email) => {
-    await consultar('DELETE FROM usuarios WHERE email = ? COLLATE NOCASE', [email]);
+  // Borrado físico: solo para deshacer un alta cuyo correo no se pudo enviar, y solo si sigue
+  // pendiente con el enlace de ese alta. Devuelve true si la borró.
+  eliminarPorEmail: async (email, tokenEsperado) => {
+    const resultado = await consultar(
+      "DELETE FROM usuarios WHERE email = ? COLLATE NOCASE AND estado = 'pendiente' AND token_confirmacion = ?",
+      [email, tokenEsperado]
+    );
+    return resultado.rowsAffected > 0;
   },
 
   obtenerTodos: async () => {
