@@ -234,4 +234,16 @@ Las decisiones D-07 a D-13 del dominio del Sprint 2 están en la especificación
 - **Pendiente:** confirmar tras desplegar que la última dirección de la cabecera es la del visitante.
 - **Estado:** vigente.
 
+## D-39: Solicitudes de servicio
+
+- **Origen:** Hito 3, tarea 3.4.
+- **Qué se decidió:** Un cliente con el perfil completo pide un servicio desde la ficha, con descripción, dirección y hasta 3 fotos. La solicitud guarda una copia del servicio, incluidos si el presupuesto es gratis y el precio de la visita: si el profesional lo edita o lo borra, se conserva lo que vio el cliente.
+- **Todo o nada:** la solicitud, sus fotos y el historial se guardan en una sola operación. Por eso las fotos viajan en base64 dentro de la petición, en lugar de subirse una a una.
+- **Límite:** 5 solicitudes creadas por cliente y día natural, con la hora de España. Es más fácil de explicar que las últimas 24 horas, aunque permite 5 antes de medianoche y 5 después. Lo decidió Jesús. Se comprueba al guardar, para que varios envíos a la vez no lo superen.
+- **Fotos privadas:** van en una tabla aparte, no en `imagenes`, que se sirve en público. A quien no participa se le responde lo mismo que si la foto no existiera.
+- **Correo:** el profesional recibe el título del servicio, la ciudad y un enlace a su panel, sin datos del cliente. Si falla, la solicitud se conserva.
+- **Servicios que se pueden pedir:** los que se ven en la ficha. Un servicio de un sector desactivado no se puede pedir.
+- **Volver al formulario:** quien pulsa «Solicitar» sin sesión vuelve a ese servicio después de entrar como cliente.
+- **Estado:** vigente.
+
 Para cualquier motivo no citado aquí: **TODO(alumno): indicar la fuente concreta de la decisión.**
