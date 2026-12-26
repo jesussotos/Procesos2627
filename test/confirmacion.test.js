@@ -355,7 +355,7 @@ describe('Vuelta atrás de la renovación del enlace caducado (tarea 2.3)', () =
       enviarConfirmacion: async () => {
         await datos.reactivar(antes.id, {
           password: 'password-segunda', rol: 'profesional', tokenConfirmacion: 'token-segundo', tokenExpira: nuevoExpira
-        });
+        }, await datos.buscarPorId(antes.id));
         throw new Error('Brevo caído');
       }
     });
@@ -391,7 +391,7 @@ describe('Vuelta atrás de la renovación del enlace caducado (tarea 2.3)', () =
       const nuevoExpira = ahora + 24 * HORA;
       await datos.reactivar(antes.id, {
         password: 'password-nueva', rol: 'profesional', tokenConfirmacion: 'token-nuevo', tokenExpira: nuevoExpira
-      });
+      }, antes);
       return antes;
     }
 

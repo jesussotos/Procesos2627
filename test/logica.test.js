@@ -643,7 +643,7 @@ describe('Pruebas unitarias de la capa de lógica', () => {
     // Usuario pendiente: se registra pero no confirma; se fuerza su perfil para comprobar la regla en SQL
     await publicar('pendiente@example.com', { servicios: [{ sector: 'Fontanería', titulo: 'Fugas', tipoPrecio: 'fijo', importe: 40 }] });
     const pendiente = await datos.buscarPorEmail('pendiente@example.com');
-    await datos.reactivar(pendiente.id, { password: 'x', rol: 'profesional', tokenConfirmacion: 't', tokenExpira: Date.now() });
+    await datos.reactivar(pendiente.id, { password: 'x', rol: 'profesional', tokenConfirmacion: 't', tokenExpira: Date.now() }, pendiente);
 
     expect((await buscar()).total).toBe(0);
     expect((await logica.obtenerPerfil(sinServicios)).publicacion).toEqual({ publicado: false, faltan: ['un servicio'] });
