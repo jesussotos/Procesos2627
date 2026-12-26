@@ -137,7 +137,7 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 - Pruebas: `test/api-cuentas.test.js` enseña a probar rutas por HTTP sin `.env`, sin abrir el puerto y sin dependencias nuevas.
 
 **Cuidado con**
-- Si se crea una tabla con los datos del cliente, hay que vaciarla al reactivar una cuenta eliminada, en `registrarUsuario` **y** en `entrarConGoogle`, donde hoy se llama a `borrarPerfilDeUsuario` y `borrarImagenesDeUsuario` (D-17). Una cuenta puede volver con otro tipo. También hay que añadirla a `datos.limpiar()`, antes de `usuarios`.
+- Si se crea una tabla con los datos del cliente, hay que vaciarla al reactivar una cuenta eliminada, con correo **y** con Google (D-17): basta añadirla a `BORRADOS_AL_REACTIVAR` en `datos.js`. Una cuenta puede volver con otro tipo. También hay que añadirla a `datos.limpiar()`, antes de `usuarios`.
 - El cambio de esquema tiene que funcionar sobre una base con datos (`CREATE TABLE IF NOT EXISTS`).
 - Las solicitudes no existen hasta la 3.4. En la 3.2, «no puede enviar solicitudes» se queda en que el servidor diga si el perfil está completo y qué falta; la 3.4 lo usará para bloquear el envío.
 - `test/cliente-tipo.test.js` exige que `acceso.js` use `rutaPanel` y no escriba rutas de panel, y que `cliente.html` conserve «Cerrar sesión».
@@ -156,7 +156,7 @@ Añadida por Jesús el 2026-12-26. Se hace antes de la 3.2. Su primer commit la 
 - `datos.reactivar(id, usuario, anterior)`: `anterior` es la fila leída (`estado` y `token_confirmacion`). En un solo `UPDATE`, escribe solo si la fila conserva ese estado y ese enlace. Devuelve `true` o `false`.
 - `registrarUsuario`: si devuelve `false`, responde «El usuario ya existe», sin enviar correo ni borrar nada.
 - `entrarConGoogle`: si devuelve `false`, no borra nada y sigue con `vincularGoogle`, que aplica D-37 al estado de ese momento.
-- El perfil y las imágenes se borran después de reactivar, y solo si se reactivó.
+- El perfil y las imágenes se borran después de reactivar, y solo si se reactivó. Desde la vuelta 3 van en la misma operación atómica, dentro de `datos.reactivar`, cuando la lógica pasa `borrarDatosAnteriores: true`.
 - Sin cambios en las rutas ni en la base de datos.
 - Pruebas antiguas (aprobado por Jesús): las 3 llamadas directas a `datos.reactivar` pasan `anterior`. No cambia lo que comprueban. Resultaron ser 4: la de `pendienteDelAtacante`, en `test/acceso-google.test.js`, usaba un alias.
 
