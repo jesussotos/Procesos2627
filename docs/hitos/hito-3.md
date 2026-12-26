@@ -1,0 +1,227 @@
+# Hito 3: clientes y solicitudes de servicio
+
+| Creado | Inicio | Fin | Puntos |
+|---|---|---|---|
+| 2026-12-20 | | | 31 |
+
+**Objetivo:** que un cliente pueda registrarse, pedir un servicio desde la ficha de un profesional y seguirlo hasta que termine, y que el profesional pueda presupuestarlo, confirmarlo y cerrarlo.
+**Fuera de alcance:** valoraciones y reseñas (ampliación 2), pagos, chat o mensajería, que el administrador vea las solicitudes, caducidad de solicitudes y búsqueda por distancia.
+**Rama:** `hito-3`, la única del hito. Se queda en local y se sube al terminarlo, con un solo PR
+**Contexto:** cambia el apartado 8 de la especificación del Sprint 2, que dejaba fuera la cuenta del particular. Afecta a D-17 (reactivar cuentas), D-34 (Google), D-36 (enlace caducado), RNF-10 (texto escapado) y RNF-11 (privacidad). Hace falta una decisión nueva en `docs/decisiones.md` para el rol cliente y otra para las solicitudes.
+
+**Interfaz:** este documento fija qué hace el sistema, no los nombres de rutas, funciones ni tablas. Antes de lanzar al tester de cada tarea, el orquestador propone la interfaz (rutas, entradas, salidas, errores y cambios en la base de datos) y Jesús la aprueba.
+
+## Bucle por tarea
+
+Para gastar menos sin perder control donde un fallo sale caro, no todas las tareas pasan por el mismo bucle. Lo que diga esta tabla manda sobre la regla general del orquestador.
+
+| Bucle | Tareas | Agentes |
+|---|---|---|
+| **Completo** | 3.1, 3.4, 3.7 y 3.8 | tester → programador → revisor en Opus |
+| **Ligero** | 3.2, 3.3, 3.5 y 3.6 | tester → programador → revisor en Sonnet |
+
+**Seguridad entra una sola vez, al final del hito**, no en cada tarea:
+1. Cuando las 8 tareas estén aprobadas por el revisor, el orquestador lanza a seguridad sobre todos los cambios del hito, desde el commit en que empezó la rama `hito-3` (`git merge-base main hito-3`).
+2. Le pasa las reglas comunes y los criterios de las tareas 3.1, 3.4, 3.7 y 3.8, que son las sensibles, aunque puede señalar cualquier tarea.
+3. Si devuelve fallos graves, el orquestador los corrige como una tarea más, **3.9**, con tester, programador y revisor en Opus. Después seguridad vuelve a revisar solo esos cambios. Máximo 3 vueltas, como el resto.
+4. El hito no está terminado hasta que seguridad lo aprueba.
+
+- En el bucle ligero, el orquestador lanza al revisor indicando el modelo Sonnet. Si no puede cambiarle el modelo, lo lanza con el suyo y lo anota en el registro.
+- Si el revisor detecta en una tarea ligera algo de seguridad (permisos, datos personales, inyección), la devuelve y la tarea pasa al bucle completo, con revisor en Opus. Se anota en la tarea.
+- Lo que diga esta sección manda sobre la regla general del orquestador de pasar cada tarea sensible por seguridad.
+
+## Registro
+
+Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se cambian las columnas ni el formato.
+
+| ID | Tarea | Responsable | Puntos | Creada | Inicio | Aprobada | Integrada | Vueltas | PR |
+|---|---|---|---|---|---|---|---|---|---|
+| 3.1 | Cuentas de cliente y selector de tipo | agentes | 5 | 2026-12-20 | | | | 0 | |
+| 3.2 | Perfil del cliente | agentes | 3 | 2026-12-20 | | | | 0 | |
+| 3.3 | Límite de registros por conexión | agentes | 2 | 2026-12-20 | | | | 0 | |
+| 3.4 | Pedir un servicio | agentes | 5 | 2026-12-20 | | | | 0 | |
+| 3.5 | Presupuesto, aceptación y rechazos | agentes | 5 | 2026-12-20 | | | | 0 | |
+| 3.6 | Confirmar, cambiar fechas, cancelar y terminar | agentes | 5 | 2026-12-20 | | | | 0 | |
+| 3.7 | Listados y detalle de solicitudes | agentes | 3 | 2026-12-20 | | | | 0 | |
+| 3.8 | Servicios y cuentas que desaparecen | agentes | 3 | 2026-12-20 | | | | 0 | |
+
+- **Puntos:** 1 = trivial, 2 = pequeña, 3 = media, 5 = grande, 8 = hay que dividirla. Se fijan antes de empezar y no se cambian después.
+- **Creada:** cuando se escribe. **Inicio:** al lanzar el primer agente. **Aprobada:** al terminar el bucle. **Integrada:** al entrar en `main`, que es la fecha en la que queda implementada.
+- Todas las tareas de un hito entran en `main` con el mismo PR. Para ver el avance día a día en las gráficas se usa «Aprobada».
+- **Fin del hito:** la última fecha de «Integrada».
+
+## Reglas comunes a todas las tareas
+
+**Estados de una solicitud**
+
+| Estado | Quién la deja así | Desde |
+|---|---|---|
+| Pendiente | El cliente, al enviarla | — |
+| Presupuestada | El profesional, al dar precio | Pendiente |
+| Aceptada | El cliente, al aceptar el precio | Presupuestada |
+| Confirmada | El profesional, al poner el rango de fechas | Aceptada |
+| Terminada | El profesional | Confirmada |
+| Rechazada por el profesional | El profesional | Pendiente |
+| Rechazada por el cliente | El cliente | Presupuestada |
+| Cancelada | El cliente desde Pendiente; el cliente o el profesional desde Aceptada o Confirmada | Pendiente, Aceptada o Confirmada |
+
+- Terminada, rechazada y cancelada son finales: no se puede salir de ellas.
+- Cualquier cambio fuera de esta tabla se rechaza en el servidor, aunque se llame a la API directamente.
+- Cada cancelación guarda **quién la canceló** (cliente o profesional) y **en qué estado estaba**. Lo usará la ampliación 2.
+- El motivo de un rechazo o una cancelación es opcional, de hasta 500 caracteres, y lo ve el otro participante.
+- Las solicitudes no caducan.
+- Se guarda el historial de cada solicitud (qué cambió, quién y cuándo), pero no se muestra en ninguna pantalla.
+- **En cada cambio de estado, y cuando cambian las fechas, se envía un correo al otro participante.** Si el correo falla, el cambio se guarda igualmente y el fallo queda en el registro (log).
+- Solo el cliente y el profesional de una solicitud pueden verla o cambiarla. El administrador no las ve.
+- Todo texto escrito por usuarios se valida en el servidor y se pinta con `textContent` (RNF-10).
+
+## Tarea 3.1: cuentas de cliente y selector de tipo
+- **Sensible:** sí
+- **Bucle:** completo
+- **Estado:** pendiente
+
+Criterios de aceptación:
+- [ ] Existe un tercer rol, `cliente`, además de `profesional` y `admin`.
+- [ ] El formulario de registro tiene un selector «Soy cliente / Soy profesional», obligatorio. La cuenta se crea con el rol elegido.
+- [ ] El registro de cliente sigue el mismo proceso que el de profesional: cuenta pendiente, correo de confirmación de 24 horas, renovación del enlace caducado (D-36) y reactivación de cuentas eliminadas (D-17).
+- [ ] El botón de Google también exige el selector. Una cuenta nueva creada con Google se crea con el rol elegido.
+- [ ] Si alguien entra con Google con un correo que ya es de otro tipo, se rechaza con el mensaje «Este correo ya está registrado como profesional» (o «como cliente») y no se cambia nada de la cuenta.
+- [ ] El inicio de sesión con correo y contraseña no tiene selector: cada cuenta entra con su tipo.
+- [ ] Un correo solo puede tener un tipo de cuenta.
+- [ ] Al registro no se le puede pedir el rol `admin` ni ningún otro que no sea `cliente` o `profesional`, tampoco llamando a la API directamente.
+- [ ] Un cliente no puede usar las funciones de profesional (perfil profesional, servicios, imágenes) ni las de administrador. Las rutas responden 403.
+- [ ] Tras iniciar sesión, cada tipo llega a su pantalla: el profesional a su panel, como hoy, y el cliente a su perfil de cliente (tarea 3.2).
+- [ ] Los profesionales existentes siguen funcionando igual.
+
+Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+
+## Tarea 3.2: perfil del cliente
+- **Sensible:** no
+- **Bucle:** ligero
+- **Estado:** pendiente
+
+Criterios de aceptación:
+- [ ] El cliente tiene una pantalla de perfil donde rellena y edita su **nombre**, **teléfono** y **ciudad**.
+- [ ] Los tres son obligatorios para guardar el perfil, pero no para registrarse.
+- [ ] La ciudad se elige del catálogo de municipios con el mismo autocompletado que usan los profesionales.
+- [ ] El teléfono sigue las mismas reglas que el del profesional: móvil español de 9 cifras o número con prefijo internacional.
+- [ ] El nombre tiene una longitud máxima, que propone el orquestador en la interfaz.
+- [ ] Mientras falte alguno de los tres datos, el cliente no puede enviar solicitudes, y la pantalla le dice qué le falta.
+- [ ] El cliente puede eliminar su cuenta, con la misma confirmación que usan hoy los profesionales.
+- [ ] Ningún dato del cliente aparece en el buscador ni en las fichas públicas.
+
+Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+
+## Tarea 3.3: límite de registros por conexión
+- **Sensible:** no
+- **Bucle:** ligero
+- **Estado:** pendiente
+
+Criterios de aceptación:
+- [ ] Desde una misma dirección IP se permiten **5 registros por hora**, de cliente o de profesional. El sexto se rechaza con un 429 y un mensaje que diga que se espere y lo intente más tarde.
+- [ ] Cuentan los intentos de registro que llegan al servidor, salgan bien o mal.
+- [ ] El límite usa la IP real del visitante en Cloud Run, que está detrás de un proxy, y no la del proxy.
+- [ ] El inicio de sesión, la confirmación de cuenta y la búsqueda no tienen este límite.
+- [ ] Si hace falta una dependencia nueva, el orquestador lo pregunta antes (regla de `CLAUDE.md`).
+
+Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+
+## Tarea 3.4: pedir un servicio
+- **Sensible:** sí
+- **Bucle:** completo
+- **Estado:** pendiente
+
+Criterios de aceptación:
+- [ ] En la ficha, cada servicio tiene un botón «Solicitar».
+- [ ] Un visitante sin sesión que pulsa «Solicitar» va al registro o al inicio de sesión de cliente. Profesionales y administrador no ven el botón.
+- [ ] El formulario pide una **descripción** obligatoria (hasta 1000 caracteres), una **dirección** obligatoria en texto libre (hasta 150 caracteres) y **hasta 3 fotos** opcionales.
+- [ ] Las fotos siguen las mismas reglas de formato y tamaño que las fotos de los profesionales. Solo las ven el cliente y el profesional de esa solicitud.
+- [ ] La ciudad del trabajo es la del perfil del cliente. Si el profesional no tiene esa ciudad en su zona de actuación, se muestra un aviso antes de enviar, pero se permite.
+- [ ] Un cliente con el perfil incompleto no puede enviar la solicitud (tarea 3.2).
+- [ ] Un cliente puede tener tantas solicitudes abiertas como quiera, pero solo puede **crear 5 al día**. La sexta se rechaza con un mensaje que lo explique.
+- [ ] La solicitud queda en estado Pendiente y guarda una copia de los datos del servicio en ese momento: título, tipo de precio, importe, unidad e IVA.
+- [ ] Solo se puede pedir un servicio que existe y es de un profesional publicado.
+- [ ] El profesional recibe un correo con la nueva solicitud.
+
+Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+
+## Tarea 3.5: presupuesto, aceptación y rechazos
+- **Sensible:** no
+- **Bucle:** ligero
+- **Estado:** pendiente
+
+Criterios de aceptación:
+- [ ] Con la solicitud Pendiente, el profesional da el precio según el tipo del servicio que se pidió:
+  - **Por hora:** una horquilla de euros, mínimo y máximo. Tanto el profesional como el cliente ven que **no es un precio cerrado**.
+  - **Por unidad:** una horquilla de unidades. La web calcula el importe mínimo y máximo con el precio por unidad del servicio.
+  - **Fijo, desde y a consultar:** un importe cerrado.
+- [ ] En las horquillas, el mínimo puede ser igual al máximo, pero no mayor. Los importes y las cantidades son positivos.
+- [ ] En cada presupuesto el profesional marca si lleva IVA.
+- [ ] Al dar el precio, la solicitud pasa a Presupuestada.
+- [ ] Con la solicitud Pendiente, el profesional puede rechazarla, con motivo opcional. Queda «Rechazada por el profesional».
+- [ ] Con la solicitud Pendiente, el cliente puede cancelarla, con motivo opcional. Queda Cancelada por el cliente, en fase Pendiente.
+- [ ] Con la solicitud Presupuestada, el cliente puede aceptar el precio (pasa a Aceptada) o rechazarlo con motivo opcional (queda «Rechazada por el cliente», estado final).
+- [ ] Cada uno de estos cambios envía un correo al otro participante.
+
+Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+
+## Tarea 3.6: confirmar, cambiar fechas, cancelar y terminar
+- **Sensible:** no
+- **Bucle:** ligero
+- **Estado:** pendiente
+
+Criterios de aceptación:
+- [ ] Con la solicitud Aceptada, el profesional la confirma indicando un **rango de días** (primer y último día, el último no anterior al primero). Pasa a Confirmada.
+- [ ] Con la solicitud Confirmada, el profesional puede cambiar el rango de días, y el cliente recibe un correo.
+- [ ] Con la solicitud Aceptada o Confirmada, el cliente o el profesional pueden cancelarla, con motivo opcional. Consta quién la canceló y en qué estado estaba.
+- [ ] Con la solicitud Confirmada, el profesional puede marcarla como Terminada en cualquier momento, también antes del rango de días.
+- [ ] Cada cambio se guarda en el historial con quién y cuándo, aunque no se muestre.
+- [ ] Cada uno de estos cambios envía un correo al otro participante.
+
+Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+
+## Tarea 3.7: listados y detalle de solicitudes
+- **Sensible:** sí
+- **Bucle:** completo
+- **Estado:** pendiente
+
+Criterios de aceptación:
+- [ ] El cliente ve en su perfil todas sus solicitudes. El profesional ve en una sección nueva de su panel todas las que ha recibido, con el nombre del cliente.
+- [ ] Las dos listas se pueden filtrar por estado y se ordenan por la fecha de la última novedad, la más reciente primero.
+- [ ] Desde la lista se abre el detalle: servicio, descripción, dirección, fotos, precio o horquilla, IVA, rango de días, estado y motivos.
+- [ ] El profesional ve el **teléfono y la dirección del cliente desde que recibe la solicitud**.
+- [ ] Cada participante solo ve los botones de las acciones que le permite el estado actual.
+- [ ] Un usuario no puede ver ni modificar una solicitud de la que no es participante, tampoco cambiando el identificador en la URL o en la API.
+- [ ] El email de acceso del profesional y el del cliente no aparecen en ninguna respuesta de solicitudes (RNF-11).
+
+Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+
+## Tarea 3.8: servicios y cuentas que desaparecen
+- **Sensible:** sí
+- **Bucle:** completo
+- **Estado:** pendiente
+
+Criterios de aceptación:
+- [ ] Si el profesional **borra** un servicio, sus solicitudes en estado Pendiente o Presupuestada se borran sin dejar rastro, y el cliente recibe un correo avisándole.
+- [ ] Las solicitudes de ese servicio en estado Aceptada, Confirmada o en un estado final se mantienen igual, con la copia del servicio que guardaron.
+- [ ] **Editar** un servicio no afecta a ninguna solicitud.
+- [ ] Si se elimina una cuenta, de cliente o de profesional, sus solicitudes abiertas (Pendiente, Presupuestada, Aceptada o Confirmada) se cancelan **a nombre del dueño de la cuenta**, también cuando la elimina el administrador, y el otro participante recibe un correo.
+- [ ] Después, en las solicitudes de esa cuenta, aparece «Cliente eliminado» o «Profesional eliminado», sin nombre ni datos de contacto.
+- [ ] Si la cuenta eliminada se reactiva (D-17), no recupera las solicitudes anteriores ni sus datos.
+
+Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+
+## Revisión de seguridad del hito
+- **Inicio:**
+- **Aprobada:**
+- **Vueltas:** 0 de 3
+
+Fallos que encontró seguridad y tarea 3.9 si hizo falta (vuelta, fallo y arreglo):
+
+## Terminado cuando
+- [ ] Todas las tareas están aprobadas, seguridad ha aprobado el hito y `npm test` pasa.
+- [ ] `test/arquitectura.test.js` sigue pasando sin excepciones nuevas.
+- [ ] Hay decisiones nuevas en `docs/decisiones.md` para el rol cliente y para las solicitudes, y `docs/requisitos.md` recoge los requisitos nuevos.
+- [ ] Jesús lo ha probado a mano en local: registro de cliente con correo y con Google, una solicitud de cada tipo de precio hasta Terminada, un rechazo y una cancelación.
+- [ ] Jesús lo ha subido e integrado, y lo ha probado en la web publicada.
+- [ ] El registro tiene todas las fechas.
