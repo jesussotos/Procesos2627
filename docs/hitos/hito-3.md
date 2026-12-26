@@ -273,7 +273,7 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 - La interfaz está **sin proponer ni aprobar**. Hay que enseñársela a Jesús antes de lanzar al tester.
 - Hay 599 pruebas y pasan todas. `test/api-cuentas.test.js` muestra cómo probar por HTTP. Cada prueba puede hacer como mucho 5 registros por HTTP desde la misma IP; con `X-Forwarded-For` se usan otras.
 - El perfil completo se comprueba con `aPerfilCliente` (`logica.js`), único sitio que calcula `completo` y `faltan`.
-- Para el límite de 5 solicitudes al día sirve el patrón de `anotarIntentoRegistro` (`datos.js`): contar e insertar en la misma sentencia. Falta decidir si «al día» es día natural o 24 horas.
+- Para el límite de 5 solicitudes al día sirve el patrón de `anotarIntentoRegistro` (`datos.js`): contar e insertar en la misma sentencia. «Al día» es el día natural con la hora de España (Jesús, 2026-12-26): el contador vuelve a cero a medianoche. Cloud Run usa la hora UTC, así que hay que indicar la zona `Europe/Madrid`.
 - Las fotos de una solicitud son privadas. `GET /api/imagenes/:id` es pública y con caché: no sirve para ellas.
 - El precio del servicio admite seis tipos: `fijo`, `hora`, `unidad`, `desde`, `consultar` y `presupuesto` (D-26). Los criterios de la 3.5 no nombran `presupuesto`.
 - Tablas nuevas: añadirlas a `limpiar()` y decidir si van en `BORRADOS_AL_REACTIVAR` (ver la 3.8).
@@ -290,7 +290,7 @@ Criterios de aceptación:
 - [ ] Las fotos siguen las mismas reglas de formato y tamaño que las fotos de los profesionales. Solo las ven el cliente y el profesional de esa solicitud.
 - [ ] La ciudad del trabajo es la del perfil del cliente. Si el profesional no tiene esa ciudad en su zona de actuación, se muestra un aviso antes de enviar, pero se permite.
 - [ ] Un cliente con el perfil incompleto no puede enviar la solicitud (tarea 3.2).
-- [ ] Un cliente puede tener tantas solicitudes abiertas como quiera, pero solo puede **crear 5 al día**. La sexta se rechaza con un mensaje que lo explique.
+- [ ] Un cliente puede tener tantas solicitudes abiertas como quiera, pero solo puede **crear 5 al día**, contadas por día natural con la hora de España (aclarado por Jesús el 2026-12-26). La sexta se rechaza con un mensaje que lo explique.
 - [ ] La solicitud queda en estado Pendiente y guarda una copia de los datos del servicio en ese momento: título, tipo de precio, importe, unidad e IVA.
 - [ ] Solo se puede pedir un servicio que existe y es de un profesional publicado.
 - [ ] El profesional recibe un correo con la nueva solicitud.
