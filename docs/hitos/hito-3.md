@@ -183,9 +183,9 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 Añadida por Jesús el 2026-12-26. Se hace justo después de la 3.2.
 - **Sensible:** sí
 - **Bucle:** completo
-- **Estado:** pendiente (criterios e interfaz propuestos, sin aprobar)
+- **Estado:** pendiente
 
-Criterios de aceptación (propuestos):
+Criterios de aceptación (aprobados por Jesús el 2026-12-26):
 - [ ] Si falla el correo al volver a registrar una cuenta eliminada, solo vuelve a eliminada si nadie la ha cambiado mientras tanto. Si su dueño ha entrado con Google, se queda activa como la dejó él.
 - [ ] Si falla el correo en un alta nueva, la cuenta solo se borra si nadie la ha cambiado mientras tanto.
 - [ ] Si una cuenta se elimina mientras alguien entra en ella con Google, sigue eliminada y la entrada responde «No se pudo completar el acceso con Google. Inténtalo de nuevo». Al reintentarlo, empieza de cero (D-17).
@@ -193,7 +193,7 @@ Criterios de aceptación (propuestos):
 - [ ] Sin cambios simultáneos, todo funciona como hasta ahora.
 - [ ] Las pruebas reproducen los casos forzando el orden de las operaciones.
 
-Interfaz (propuesta), sin cambios en rutas ni en la base de datos. Cada función decide en una sola escritura y devuelve `true` o `false`:
+**Interfaz (aprobada por Jesús el 2026-12-26)**, sin cambios en rutas ni en la base de datos. Cada función decide en una sola escritura y devuelve `true` o `false`:
 - `datos.volverAEliminado(id, tokenEsperado)`, nueva, para deshacer una reactivación. `marcarEliminado` queda para eliminar una cuenta a petición.
 - `datos.eliminarPorEmail(email, tokenEsperado)`.
 - `datos.vincularGoogle(...)`, misma firma: ya no activa una cuenta eliminada.
