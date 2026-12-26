@@ -435,8 +435,54 @@ function aPerfilCliente(fila) {
   return { nombre, telefono, ciudad, completo: faltan.length === 0, faltan };
 }
 
+// --- Solicitudes de servicio ---
+
+const LIMITES_SOLICITUD = { descripcion: 1000, direccion: 150, fotos: 3, porDia: 5 };
+const SOLICITUD_PENDIENTE = 'pendiente';
+const SIN_FOTO = 'Foto no encontrada';
+
+function exigirClienteQuePide(usuario) {
+  if (!usuario || usuario.rol !== 'cliente') {
+    throw errorDe('Solo los clientes pueden pedir servicios', 403);
+  }
+}
+
+// El servicio tiene que existir y ser de un profesional publicado
+async function servicioPedible(id) {
+  const servicio = idValido(id) ? await datos.servicioPublicado(id) : null;
+  if (!servicio) {
+    throw errorDe('Este servicio no está disponible', 404);
+  }
+  return servicio;
+}
+
+// Día natural en España (AAAA-MM-DD): el límite diario no depende de la zona del servidor
+function diaEnEspana(momento) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date(momento));
+}
+
+// Fotos en base64 estricto, sin prefijo «data:». Siguen las mismas reglas que las del profesional
+function leerFotos(fotos = []) {
+  if (!Array.isArray(fotos)) {
+    throw errorDe('Las fotos no son válidas', 400);
+  }
+  if (fotos.length > LIMITES_SOLICITUD.fotos) {
+    throw errorDe(`Puedes adjuntar como máximo ${LIMITES_SOLICITUD.fotos} fotos`, 400);
+  }
+  return fotos.map((texto) => {
+    const contenido = typeof texto === 'string' ? Buffer.from(texto, 'base64') : null;
+    // Buffer ignora lo que no entiende: solo vale si al volver a codificar sale el mismo texto
+    if (!contenido || contenido.toString('base64') !== texto) {
+      throw errorDe('Las fotos no son válidas', 400);
+    }
+    return { mime: validarImagen(contenido), datos: contenido };
+  });
+}
+
 // Adaptador de correo inyectado desde la composición (api.js) o desde las pruebas.
-// Debe ofrecer: enviarConfirmacion(email, token)
+// Debe ofrecer: enviarConfirmacion(email, token) y enviarNuevaSolicitud(email, { servicio, ciudad })
 let correo = null;
 
 // Adaptador de Google (RF-04), inyectado igual que el de correo. Debe ofrecer:
@@ -993,6 +1039,77 @@ const logica = {
     await datos.guardarCliente(usuario.id, cliente);
     console.log(`[cliente] Perfil de ${usuario.email} guardado`);
     return await logica.obtenerCliente(usuario);
+  },
+
+  // --- Solicitudes de servicio ---
+
+  // Lo que necesita el formulario antes de enviar la solicitud
+  prepararSolicitud: async (usuario, servicioId) => {
+    exigirClienteQuePide(usuario);
+    const servicio = await servicioPedible(servicioId);
+    const { ciudad, completo, faltan } = aPerfilCliente(await datos.buscarClientePorUsuario(usuario.id));
+    const zona = await datos.ciudadesDePerfil(servicio.perfil_id);
+    return {
+      servicio: aServicioPublico(servicio),
+      profesional: { id: servicio.perfil_id, nombreComercial: servicio.nombre_comercial },
+      ciudad,
+      fueraDeZona: Boolean(ciudad) && !zona.some((c) => c.id === ciudad.id),
+      completo,
+      faltan
+    };
+  },
+
+  // Cuerpo: { servicioId, descripcion, direccion, fotos }. Valida todo antes de escribir nada
+  crearSolicitud: async (usuario, entrada) => {
+    exigirClienteQuePide(usuario);
+    const { servicioId, descripcion, direccion, fotos } = entrada ?? {};
+    const servicio = await servicioPedible(servicioId);
+
+    const perfil = aPerfilCliente(await datos.buscarClientePorUsuario(usuario.id));
+    if (!perfil.completo) {
+      const error = errorDe('Completa tu perfil antes de pedir un servicio', 409);
+      error.faltan = perfil.faltan;
+      throw error;
+    }
+
+    const momento = Date.now();
+    const solicitud = {
+      clienteId: usuario.id,
+      servicioId,
+      ciudadId: perfil.ciudad.id,
+      estado: SOLICITUD_PENDIENTE,
+      descripcion: textoLimpio(descripcion, 'descripción', LIMITES_SOLICITUD.descripcion, { obligatorio: true, multilinea: true }),
+      direccion: textoLimpio(direccion, 'dirección', LIMITES_SOLICITUD.direccion, { obligatorio: true }),
+      dia: diaEnEspana(momento),
+      momento
+    };
+
+    const id = await datos.crearSolicitud(solicitud, leerFotos(fotos), LIMITES_SOLICITUD.porDia);
+    if (id === null) {
+      await servicioPedible(servicioId); // 404 si ha dejado de estar disponible entretanto
+      throw errorDe(`Ya has hecho ${LIMITES_SOLICITUD.porDia} solicitudes hoy. Podrás pedir más mañana`, 429);
+    }
+    console.log(`[solicitudes] Solicitud ${id} creada`);
+
+    // Se espera al envío antes de responder (Cloud Run frena la CPU después). Si falla, la
+    // solicitud ya está guardada y se queda como está
+    try {
+      await correo.enviarNuevaSolicitud(servicio.profesional_email, { servicio: servicio.titulo, ciudad: perfil.ciudad.nombre });
+    } catch (error) {
+      console.error(`[solicitudes] No se pudo enviar el correo de la solicitud ${id}:`, error.message);
+    }
+    return { id, estado: solicitud.estado };
+  },
+
+  // La foto solo la ven el cliente y el profesional de la solicitud. Para los demás, como si no existiera
+  obtenerFotoSolicitud: async (usuario, solicitudId, fotoId) => {
+    const foto = idValido(solicitudId) && idValido(fotoId)
+      ? await datos.buscarFotoSolicitud(solicitudId, fotoId)
+      : null;
+    if (!foto || (usuario.id !== foto.cliente_id && usuario.id !== foto.profesional_id)) {
+      throw errorDe(SIN_FOTO, 404);
+    }
+    return { mime: foto.mime, datos: foto.datos };
   },
 
   // --- Servicios (RF-14, RF-15) ---

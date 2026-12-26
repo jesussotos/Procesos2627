@@ -24,7 +24,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   const contenedorCiudades = document.getElementById('ciudades-elegidas');
   const MAX_CIUDADES = 50;
   const MAX_FOTOS = 8;
-  const MAX_BYTES_IMAGEN = 600 * 1024;
   let ciudadesElegidas = []; // [{ id, nombre, provincia }]
   let logo = null;           // { id, url } o null
   let fotos = [];            // [{ id, url }]
@@ -171,39 +170,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // --- Logo y fotos de trabajos (RF-23) ---
 
-  // Reduce la imagen en el navegador antes de subirla: menos espacio en la base de datos y subidas rápidas
-  async function prepararImagen(archivo, ladoMaximo, formato) {
-    let mapa;
-    try {
-      mapa = await createImageBitmap(archivo);
-    } catch (error) {
-      throw new Error(`No se pudo leer «${archivo.name}». Usa una imagen JPG, PNG o WebP.`);
-    }
-    const escala = Math.min(1, ladoMaximo / Math.max(mapa.width, mapa.height));
-    const lienzo = document.createElement('canvas');
-    lienzo.width = Math.round(mapa.width * escala);
-    lienzo.height = Math.round(mapa.height * escala);
-    const contexto = lienzo.getContext('2d');
-    if (formato === 'image/jpeg') {
-      contexto.fillStyle = '#FFFFFF'; // JPG no tiene transparencia
-      contexto.fillRect(0, 0, lienzo.width, lienzo.height);
-    }
-    contexto.drawImage(mapa, 0, 0, lienzo.width, lienzo.height);
-    const aBlob = (tipo, calidad) => new Promise(resolver => lienzo.toBlob(resolver, tipo, calidad));
-
-    let calidad = 0.85;
-    let blob = await aBlob(formato, calidad);
-    if (!blob || blob.type !== formato) blob = await aBlob('image/png'); // navegador sin WebP
-    while (blob.size > MAX_BYTES_IMAGEN && calidad > 0.45 && blob.type !== 'image/png') {
-      calidad -= 0.1;
-      blob = await aBlob(blob.type, calidad);
-    }
-    if (blob.size > MAX_BYTES_IMAGEN) {
-      throw new Error(`«${archivo.name}» es demasiado grande incluso reducida. Prueba con otra imagen.`);
-    }
-    return blob;
-  }
-
   const subirImagen = (metodo, ruta, blob) => Rest.subirImagen(metodo, ruta, blob);
 
   // Iniciales del nombre comercial, para cuando no hay logo
@@ -270,7 +236,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const bloque = document.querySelector('.subida-logo');
     bloque.classList.add('subiendo');
     try {
-      const blob = await prepararImagen(archivo, 512, 'image/webp');
+      const blob = await Imagenes.reducir(archivo, 512, 'image/webp');
       logo = await subirImagen('PUT', '/api/perfil/logo', blob);
       pintarLogo();
       mostrarMensaje('Logo publicado', true);
@@ -305,7 +271,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     let subidas = 0;
     try {
       for (const archivo of archivos.slice(0, libres)) {
-        const blob = await prepararImagen(archivo, 1600, 'image/jpeg');
+        const blob = await Imagenes.reducir(archivo, 1600, 'image/jpeg');
         fotos.push(await subirImagen('POST', '/api/perfil/fotos', blob));
         subidas++;
         pintarGaleria();

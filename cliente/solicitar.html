@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Solicitar un servicio · Oficios</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&display=swap">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/perfil.css">
+</head>
+<body>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="/">Oficios</a>
+      <div class="barra-sesion">
+        <span id="user-info">Comprobando sesión...</span>
+        <a class="btn-barra" href="/cliente.html">Mi perfil</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="banda">
+    <div class="contenedor">
+      <div>
+        <h1 class="titulo">Solicitar un servicio</h1>
+        <p class="subtitulo">Cuenta qué necesitas y dónde. El profesional recibirá tu solicitud.</p>
+      </div>
+    </div>
+  </section>
+
+  <main class="contenedor cliente-cuerpo">
+    <div id="mensaje" class="alert" role="status"></div>
+
+    <div class="perfil-formulario" id="solicitud" hidden>
+      <section class="panel">
+        <div class="panel-cabecera">
+          <h2 id="servicio-titulo"></h2>
+          <p><a id="servicio-profesional"></a></p>
+        </div>
+        <p><strong id="servicio-precio"></strong> <span class="ayuda" id="servicio-iva"></span></p>
+      </section>
+
+      <p class="aviso-incompleto" id="aviso-incompleto" role="status" hidden>
+        <span id="texto-incompleto"></span> <a href="/cliente.html">Completar mi perfil</a>
+      </p>
+      <p class="aviso-incompleto" id="aviso-zona" role="status" hidden></p>
+
+      <form id="form-solicitud" class="perfil-formulario" novalidate>
+        <p class="nota-obligatorio"><span class="obligatorio" aria-hidden="true">*</span> Campo obligatorio</p>
+        <section class="panel">
+          <div class="campos">
+            <div class="form-group">
+              <label for="descripcion">Qué necesitas <span class="obligatorio" aria-hidden="true">*</span></label>
+              <textarea id="descripcion" rows="5" maxlength="1000" required></textarea>
+            </div>
+            <div class="form-group">
+              <label for="direccion">Dirección <span class="obligatorio" aria-hidden="true">*</span></label>
+              <input id="direccion" type="text" maxlength="150" autocomplete="street-address" placeholder="Calle, número, piso" required>
+              <p class="ayuda" id="ciudad-trabajo"></p>
+            </div>
+            <div class="form-group">
+              <label for="archivo-fotos">Fotos (opcional)</label>
+              <div class="galeria-edicion" id="galeria"></div>
+              <input type="file" id="archivo-fotos" accept="image/jpeg,image/png,image/webp" multiple hidden>
+              <p class="ayuda" id="contador-fotos"></p>
+            </div>
+          </div>
+        </section>
+
+        <div class="pie-formulario">
+          <p class="ayuda">Solo tú y el profesional veréis las fotos.</p>
+          <button type="submit" class="btn btn-primary" id="btn-enviar">Enviar solicitud</button>
+        </div>
+      </form>
+    </div>
+
+    <section class="panel" id="enviada" hidden>
+      <div class="panel-cabecera">
+        <h2>Solicitud enviada</h2>
+        <p>Tu solicitud ha llegado y está pendiente de que el profesional responda.</p>
+      </div>
+      <p><a id="volver-ficha">Volver a la ficha del profesional</a> · <a href="/">Buscar más profesionales</a></p>
+    </section>
+  </main>
+
+  <script src="precio.js"></script>
+  <script src="rest.js"></script>
+  <script src="publico.js"></script>
+  <script src="imagenes.js"></script>
+  <script src="solicitar.js"></script>
+</body>
+</html>

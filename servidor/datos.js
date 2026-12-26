@@ -185,6 +185,51 @@ async function inicializar() {
   `);
   await db.execute('CREATE INDEX IF NOT EXISTS intentos_registro_ip ON intentos_registro (ip, momento)');
 
+  // Solicitudes de servicio. Guardan una copia del servicio tal como era al pedirlo, y por eso
+  // servicio_id no es clave foránea: el profesional puede borrar el servicio después
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS solicitudes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      cliente_id INTEGER NOT NULL REFERENCES usuarios(id),
+      profesional_id INTEGER NOT NULL REFERENCES usuarios(id),
+      servicio_id INTEGER NOT NULL,
+      ciudad_id INTEGER NOT NULL REFERENCES ciudades(id),
+      estado TEXT NOT NULL,
+      descripcion TEXT NOT NULL,
+      direccion TEXT NOT NULL,
+      dia TEXT NOT NULL,
+      creada INTEGER NOT NULL,
+      actualizada INTEGER NOT NULL,
+      servicio_titulo TEXT NOT NULL,
+      tipo_precio TEXT NOT NULL,
+      importe_centimos INTEGER,
+      unidad TEXT,
+      iva_incluido INTEGER,
+      presupuesto_gratis INTEGER,
+      visita_centimos INTEGER
+    )
+  `);
+  await db.execute('CREATE INDEX IF NOT EXISTS solicitudes_cliente_dia ON solicitudes (cliente_id, dia)');
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS solicitud_fotos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      solicitud_id INTEGER NOT NULL REFERENCES solicitudes(id),
+      mime TEXT NOT NULL,
+      datos BLOB NOT NULL
+    )
+  `);
+  await db.execute('CREATE INDEX IF NOT EXISTS solicitud_fotos_solicitud ON solicitud_fotos (solicitud_id)');
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS solicitud_historial (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      solicitud_id INTEGER NOT NULL REFERENCES solicitudes(id),
+      estado TEXT NOT NULL,
+      usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+      momento INTEGER NOT NULL
+    )
+  `);
+  await db.execute('CREATE INDEX IF NOT EXISTS solicitud_historial_solicitud ON solicitud_historial (solicitud_id)');
+
   // Los sectores iniciales solo se cargan si la tabla está vacía, para respetar los cambios del administrador
   const { rows } = await db.execute('SELECT COUNT(*) AS total FROM sectores');
   if (Number(rows[0][0]) === 0) {
@@ -735,6 +780,93 @@ module.exports = {
     );
   },
 
+  // --- Solicitudes ---
+
+  // Servicio que se puede pedir (existe, su sector sigue activo y el profesional está publicado),
+  // con los datos de su profesional; null en cualquier otro caso
+  servicioPublicado: async (servicioId) => {
+    return buscarUno(
+      `SELECT sv.*, s.nombre AS sector_nombre, p.nombre_comercial, u.email AS profesional_email
+       FROM servicios sv
+       JOIN sectores s ON s.id = sv.sector_id AND s.activo = 1
+       JOIN perfiles p ON p.id = sv.perfil_id
+       JOIN usuarios u ON u.id = p.usuario_id
+       WHERE sv.id = ? AND ${PERFIL_PUBLICADO}`,
+      [servicioId]
+    );
+  },
+
+  // Guarda la solicitud, sus fotos y la primera línea del historial, todo o nada. El primer INSERT
+  // copia el servicio, exige que siga publicado y cuenta las del día en la misma sentencia, para que
+  // las peticiones simultáneas (también desde otra instancia) no superen el máximo.
+  // Las demás sentencias solo escriben si la anterior escribió (changes() = 1), así que sin
+  // solicitud no queda nada; dentro de la transacción, MAX(id) es la solicitud recién creada.
+  // Devuelve su id, o null si no se ha guardado
+  crearSolicitud: async (s, fotos, maximoDia) => {
+    await baseLista();
+    const nueva = '(SELECT MAX(id) FROM solicitudes)';
+    const [insercion] = await db.batch([
+      {
+        sql: `INSERT INTO solicitudes (cliente_id, profesional_id, servicio_id, ciudad_id, estado,
+                descripcion, direccion, dia, creada, actualizada, servicio_titulo, tipo_precio,
+                importe_centimos, unidad, iva_incluido, presupuesto_gratis, visita_centimos)
+              SELECT ?, p.usuario_id, sv.id, ?, ?, ?, ?, ?, ?, ?, sv.titulo, sv.tipo_precio,
+                sv.importe_centimos, sv.unidad, sv.iva_incluido, sv.presupuesto_gratis, sv.visita_centimos
+              FROM servicios sv
+              JOIN sectores s ON s.id = sv.sector_id AND s.activo = 1
+              JOIN perfiles p ON p.id = sv.perfil_id
+              JOIN usuarios u ON u.id = p.usuario_id
+              WHERE sv.id = ? AND ${PERFIL_PUBLICADO}
+                AND (SELECT COUNT(*) FROM solicitudes WHERE cliente_id = ? AND dia = ?) < ?`,
+        args: [s.clienteId, s.ciudadId, s.estado, s.descripcion, s.direccion, s.dia, s.momento, s.momento,
+          s.servicioId, s.clienteId, s.dia, maximoDia]
+      },
+      ...fotos.map((foto) => ({
+        sql: `INSERT INTO solicitud_fotos (solicitud_id, mime, datos) SELECT ${nueva}, ?, ? WHERE changes() = 1`,
+        args: [foto.mime, foto.datos]
+      })),
+      {
+        sql: `INSERT INTO solicitud_historial (solicitud_id, estado, usuario_id, momento)
+              SELECT ${nueva}, ?, ?, ? WHERE changes() = 1`,
+        args: [s.estado, s.clienteId, s.momento]
+      }
+    ], 'write');
+    return insercion.rowsAffected > 0 ? Number(insercion.lastInsertRowid) : null;
+  },
+
+  buscarSolicitud: async (id) => {
+    return buscarUno('SELECT * FROM solicitudes WHERE id = ?', [id]);
+  },
+
+  // Sin el contenido binario
+  fotosDeSolicitud: async (solicitudId) => {
+    const resultado = await consultar(
+      'SELECT id, solicitud_id, mime FROM solicitud_fotos WHERE solicitud_id = ? ORDER BY id',
+      [solicitudId]
+    );
+    return aObjetos(resultado);
+  },
+
+  historialDeSolicitud: async (solicitudId) => {
+    const resultado = await consultar(
+      'SELECT * FROM solicitud_historial WHERE solicitud_id = ? ORDER BY id',
+      [solicitudId]
+    );
+    return aObjetos(resultado);
+  },
+
+  // Foto completa, solo si es de esa solicitud, con los dos participantes
+  buscarFotoSolicitud: async (solicitudId, fotoId) => {
+    const foto = await buscarUno(
+      `SELECT f.mime, f.datos, s.cliente_id, s.profesional_id
+       FROM solicitud_fotos f JOIN solicitudes s ON s.id = f.solicitud_id
+       WHERE f.id = ? AND s.id = ?`,
+      [fotoId, solicitudId]
+    );
+    if (foto) foto.datos = Buffer.from(foto.datos);
+    return foto;
+  },
+
   // --- Imágenes (logo y fotos de trabajos) ---
 
   // Solo los datos de cada imagen, sin el contenido binario
@@ -791,6 +923,9 @@ module.exports = {
 
   // Solo para las pruebas: vacía los datos (las ciudades son un catálogo fijo)
   limpiar: async () => {
+    await consultar('DELETE FROM solicitud_historial');
+    await consultar('DELETE FROM solicitud_fotos');
+    await consultar('DELETE FROM solicitudes');
     await consultar('DELETE FROM intentos_registro');
     await consultar('DELETE FROM servicios');
     await consultar('DELETE FROM imagenes');

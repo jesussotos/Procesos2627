@@ -57,9 +57,6 @@ app.post('/api/usuarios/registro', async (req, res, next) => {
   }
 });
 
-app.use(express.json());
-app.use(express.static(path.join(__dirname, '../cliente')));
-
 // Middleware de autenticación: token válido y cuenta todavía activa (RN-08)
 const requerirAutenticacion = async (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -75,6 +72,42 @@ const requerirAutenticacion = async (req, res, next) => {
   }
 };
 
+// Middleware para restringir por Rol (RBAC)
+const requerirRol = (rolRequerido, mensaje = 'Acceso prohibido: permisos insuficientes') => {
+  return (req, res, next) => {
+    if (!req.usuario || req.usuario.rol !== rolRequerido) {
+      return res.status(403).json({ error: mensaje });
+    }
+    next();
+  };
+};
+
+// --- SOLICITUDES DE SERVICIO ---
+
+const soloClientesPiden = requerirRol('cliente', 'Solo los clientes pueden pedir servicios');
+
+// Los errores previstos llevan su código; de los demás no se cuenta nada a quien pregunta
+function responderError(res, error) {
+  if (error.status) {
+    return res.status(error.status).json({ error: error.message, faltan: error.faltan });
+  }
+  console.error('[solicitudes]', error);
+  res.status(500).json({ error: 'No se ha podido completar la operación. Inténtalo más tarde' });
+}
+
+// Va antes del express.json() general porque las fotos viajan en el cuerpo (3 de 600 KB en base64
+// no caben en su límite). La sesión y el rol se comprueban antes de leerlo
+app.post('/api/solicitudes', requerirAutenticacion, soloClientesPiden, express.json({ limit: '3mb' }), async (req, res) => {
+  try {
+    res.status(201).json(await logica.crearSolicitud(req.usuario, req.body));
+  } catch (error) {
+    responderError(res, error);
+  }
+});
+
+app.use(express.json());
+app.use(express.static(path.join(__dirname, '../cliente')));
+
 // Convierte el :id de la ruta en número; responde 400 si no lo es
 function leerId(req, res) {
   const id = Number(req.params.id);
@@ -84,16 +117,6 @@ function leerId(req, res) {
   }
   return id;
 }
-
-// Middleware para restringir por Rol (RBAC)
-const requerirRol = (rolRequerido) => {
-  return (req, res, next) => {
-    if (!req.usuario || req.usuario.rol !== rolRequerido) {
-      return res.status(403).json({ error: 'Acceso prohibido: permisos insuficientes' });
-    }
-    next();
-  };
-};
 
 // --- RUTAS PÚBLICAS ---
 
@@ -318,6 +341,28 @@ app.put('/api/cliente', requerirAutenticacion, async (req, res) => {
     res.json(await logica.guardarCliente(req.usuario, req.body));
   } catch (error) {
     res.status(error.status || 400).json({ error: error.message });
+  }
+});
+
+// Datos del formulario de «Solicitar». El id lo valida la lógica: si no vale, es un 404
+app.get('/api/servicios/:id/solicitud', requerirAutenticacion, soloClientesPiden, async (req, res) => {
+  try {
+    res.json(await logica.prepararSolicitud(req.usuario, Number(req.params.id)));
+  } catch (error) {
+    responderError(res, error);
+  }
+});
+
+// Foto privada de una solicitud: no se guarda en caché
+app.get('/api/solicitudes/:id/fotos/:fotoId', requerirAutenticacion, async (req, res) => {
+  try {
+    const foto = await logica.obtenerFotoSolicitud(req.usuario, Number(req.params.id), Number(req.params.fotoId));
+    res.set('Content-Type', foto.mime);
+    res.set('Cache-Control', 'private, no-store');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.send(foto.datos);
+  } catch (error) {
+    responderError(res, error);
   }
 });
 

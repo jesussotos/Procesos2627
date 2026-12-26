@@ -4,7 +4,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const mensajeDiv = document.getElementById('mensaje');
   const id = Number(new URLSearchParams(location.search).get('id'));
 
-  pintarAccesoBarra();
+  const rolComprobado = pintarAccesoBarra();
 
   // «Volver a la búsqueda» lleva a la búsqueda de la que se vino, si la hay
   if (document.referrer) {
@@ -24,10 +24,23 @@ document.addEventListener('DOMContentLoaded', async () => {
   try {
     const ficha = await Rest.publico('GET', `/api/profesionales/${id}`);
     pintar(ficha);
+    pintarBotonesSolicitar(await rolComprobado);
   } catch (error) {
     document.getElementById('ficha-nombre').textContent = 'Profesional no disponible';
     mensajeDiv.style.display = 'block';
     mensajeDiv.textContent = `${error.message}. Puede que haya dejado de publicar su ficha.`;
+  }
+
+  // Los botones se añaden cuando ya se sabe quién mira: así un profesional o el administrador no
+  // los ven ni un instante
+  function pintarBotonesSolicitar(rol) {
+    if (rol !== null && rol !== 'cliente') return;
+    document.querySelectorAll('.servicio-publico').forEach((fila) => {
+      const servicioId = Number(fila.dataset.servicio);
+      const boton = crear('a', 'btn btn-secondary', 'Solicitar');
+      boton.href = rol ? destinoTrasEntrar(rol, servicioId) : `/acceso.html?servicio=${servicioId}`;
+      fila.querySelector('.precio').appendChild(boton);
+    });
   }
 
   function pintar(ficha) {
@@ -60,6 +73,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       grupo.append(crear('h3', '', sector.nombre), crear('p', '', sector.especialidad));
       ficha.servicios.filter(sv => sv.sectorId === sector.id).forEach(servicio => {
         const fila = crear('div', 'servicio-publico');
+        fila.dataset.servicio = servicio.id;
         const info = crear('div');
         info.appendChild(crear('strong', '', servicio.titulo));
         if (servicio.descripcion) info.appendChild(crear('p', 'descripcion', servicio.descripcion));

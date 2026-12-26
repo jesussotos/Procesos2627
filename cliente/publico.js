@@ -2,20 +2,33 @@
 const PANELES = { admin: '/admin.html', cliente: '/cliente.html', profesional: '/dashboard.html' };
 const rutaPanel = (rol) => PANELES[rol] || '/acceso.html';
 
+// A dónde va quien acaba de entrar: un cliente que venía de pulsar «Solicitar», a su formulario;
+// los demás, a su panel. El id llega de la dirección, así que solo se acepta un entero positivo
+function destinoTrasEntrar(rol, servicioId) {
+  if (rol === 'cliente' && /^[1-9]\d*$/.test(String(servicioId))) {
+    return `/solicitar.html?servicio=${servicioId}`;
+  }
+  return rutaPanel(rol);
+}
+
 // Botón de la barra en las páginas públicas (buscador y ficha): «Acceder» sin sesión,
 // o un acceso directo al panel propio si hay una sesión válida.
+// Devuelve el rol comprobado con el servidor: null si es un visitante (sin sesión o con una que ya
+// no vale) y undefined si no se ha podido comprobar.
 async function pintarAccesoBarra() {
   const enlace = document.getElementById('acceso-barra');
   if (!enlace) return;
   enlace.textContent = 'Acceder';
   enlace.href = '/acceso.html';
-  if (!Rest.sesion.token()) return;
+  if (!Rest.sesion.token()) return null;
   try {
     const { usuario } = await Rest.conSesion('GET', '/api/usuarios/me');
     enlace.textContent = usuario.rol === 'admin' ? 'Administración' : 'Mi perfil';
     enlace.href = rutaPanel(usuario.rol);
+    return usuario.rol;
   } catch (error) {
     // sin conexión o sesión no válida: se queda el acceso normal
+    return error.status === 401 ? null : undefined;
   }
 }
 
@@ -32,7 +45,7 @@ const Contacto = {
   email: (direccion) => `mailto:${direccion}`
 };
 
-if (typeof module !== 'undefined') module.exports = { Contacto, rutaPanel };
+if (typeof module !== 'undefined') module.exports = { Contacto, rutaPanel, destinoTrasEntrar };
 
 // Iniciales de un nombre comercial, para cuando el profesional no tiene logo
 function inicialesDe(nombre) {

@@ -15,6 +15,26 @@ document.addEventListener('DOMContentLoaded', () => {
     mensajeDiv.classList.toggle('alert-exito', esExito);
   }
 
+  // Quien pulsó «Solicitar» llega con ?servicio=ID. Se apunta en la pestaña para que sobreviva a la
+  // ida y vuelta de Google, y se olvida al abrir el acceso por cualquier otro motivo
+  const SERVICIO_PEDIDO = 'servicio_pedido';
+  const params = new URLSearchParams(window.location.search);
+  if (params.has('servicio')) {
+    sessionStorage.setItem(SERVICIO_PEDIDO, params.get('servicio'));
+  } else if (!window.location.hash.startsWith('#google=') && !params.has('google') && !params.has('confirmacion')) {
+    sessionStorage.removeItem(SERVICIO_PEDIDO);
+  }
+
+  // Lleva a quien acaba de entrar a su sitio y olvida el servicio apuntado
+  function irAlDestino(rol) {
+    const servicioId = sessionStorage.getItem(SERVICIO_PEDIDO);
+    sessionStorage.removeItem(SERVICIO_PEDIDO);
+    const destino = destinoTrasEntrar(rol, servicioId);
+    // Con servicio se sustituye la entrada del historial: «Atrás» no devuelve al acceso
+    if (servicioId) window.location.replace(destino);
+    else window.location.href = destino;
+  }
+
   async function verificarSesion() {
     if (!Rest.sesion.token()) {
       authContainer.style.display = 'block';
@@ -24,6 +44,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       const data = await Rest.conSesion('GET', '/api/usuarios/me');
+      // Ya había sesión y venía a pedir un servicio: no hace falta volver a entrar
+      if (params.has('servicio')) {
+        irAlDestino(data.usuario.rol);
+        return;
+      }
       authContainer.style.display = 'none';
       sessionContainer.style.display = 'flex';
       userInfo.textContent = `Has entrado como ${data.usuario.email}.`;
@@ -56,9 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
         mostrarMensaje('Sesión iniciada', true);
         
         // Redirección automática según el rol
-        setTimeout(() => {
-          window.location.href = rutaPanel(data.usuario.rol);
-        }, 500);
+        setTimeout(() => irAlDestino(data.usuario.rol), 500);
       } catch (error) {
         mostrarMensaje(error.datos !== undefined
           ? ((error.datos && error.datos.error) || 'Credenciales incorrectas')
@@ -137,7 +160,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const { usuario } = await Rest.conSesion('GET', '/api/usuarios/me');
       Rest.sesion.guardar(token, usuario.rol);
-      window.location.href = rutaPanel(usuario.rol);
+      irAlDestino(usuario.rol);
     } catch (error) {
       Rest.sesion.cerrar();
       mostrarMensaje('No se pudo completar el acceso con Google. Inténtalo de nuevo');
@@ -146,7 +169,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Resultado de la confirmación por correo (el servidor redirige aquí con ?confirmacion=...)
-  const params = new URLSearchParams(window.location.search);
   if (params.get('confirmacion') === 'ok') {
     mostrarMensaje('Cuenta confirmada. Ya puedes iniciar sesión.', true);
   } else if (params.get('confirmacion') === 'error') {
