@@ -37,7 +37,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 | ID | Tarea | Responsable | Puntos | Creada | Inicio | Aprobada | Integrada | Vueltas | PR |
 |---|---|---|---|---|---|---|---|---|---|
 | 3.1 | Cuentas de cliente y selector de tipo | agentes | 5 | 2026-12-20 | 2026-12-26 | 2026-12-26 | | 1 | |
-| 3.1.1 | Reactivar una cuenta solo si no ha cambiado | agentes | 2 | 2026-12-26 | 2026-12-26 | | | 0 | |
+| 3.1.1 | Reactivar una cuenta solo si no ha cambiado | agentes | 2 | 2026-12-26 | 2026-12-26 | | | 2 | |
 | 3.2 | Perfil del cliente | agentes | 3 | 2026-12-20 | | | | 0 | |
 | 3.3 | Límite de registros por conexión | agentes | 2 | 2026-12-20 | | | | 0 | |
 | 3.4 | Pedir un servicio | agentes | 5 | 2026-12-20 | | | | 0 | |
@@ -170,6 +170,10 @@ Criterios de aceptación:
 - [ ] Las pruebas reproducen los casos forzando el orden de las operaciones.
 
 Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+- Vuelta 1 (orquestador), pruebas: fallaban G1 y G2 de `test/acceso-google.test.js`, porque una cuarta llamada a `datos.reactivar`, por un alias, seguía con la firma antigua. La corrigió el tester.
+- Vuelta 2, revisor (Opus), código (grave, reproducido): reactivar y borrar son consultas separadas. Si la base falla entre las dos, la cuenta queda reactivada con el perfil y las imágenes antiguos, que ya nada borra y pueden volver a publicarse (incumple D-17). Arreglo: `datos.reactivar` hace las dos cosas en una sola operación atómica, con la misma firma.
+- Menor (revisor, residual): un perfil que el dueño guarde entre la reactivación y el borrado se pierde. Lo cierra el mismo arreglo.
+- Deuda anterior (revisor): si falla el correo al reactivar una cuenta eliminada (`marcarEliminado`, reproducido) o en un alta nueva (`eliminarPorEmail`, solo leído), se deshace la cuenta aunque su dueño la acabe de activar con Google. Ya estaba apuntado en la 2.3. `datos.confirmar` activa por `id`, sin exigir el enlace leído. **Pendiente de que Jesús decida.**
 
 ## Tarea 3.2: perfil del cliente
 - **Sensible:** no
