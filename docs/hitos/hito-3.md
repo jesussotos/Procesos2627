@@ -41,7 +41,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 | 3.1.2 | Deshacer y activar cuentas solo si no han cambiado | agentes | 2 | 2026-12-26 | 2026-12-26 | 2026-12-26 | | 1 | |
 | 3.2 | Perfil del cliente | agentes | 3 | 2026-12-20 | 2026-12-26 | 2026-12-26 | | 1 | |
 | 3.3 | Límite de registros por conexión | agentes | 2 | 2026-12-20 | 2026-12-26 | 2026-12-26 | | 1 | |
-| 3.4 | Pedir un servicio | agentes | 5 | 2026-12-20 | | | | 0 | |
+| 3.4 | Pedir un servicio | agentes | 5 | 2026-12-20 | 2026-12-26 | | | 0 | |
 | 3.5 | Presupuesto, aceptación y rechazos | agentes | 5 | 2026-12-20 | | | | 0 | |
 | 3.6 | Confirmar, cambiar fechas, cancelar y terminar | agentes | 5 | 2026-12-20 | | | | 0 | |
 | 3.7 | Listados y detalle de solicitudes | agentes | 3 | 2026-12-20 | | | | 0 | |
@@ -281,7 +281,7 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 ## Tarea 3.4: pedir un servicio
 - **Sensible:** sí
 - **Bucle:** completo
-- **Estado:** pendiente
+- **Estado:** en curso
 
 Criterios de aceptación:
 - [ ] En la ficha, cada servicio tiene un botón «Solicitar».
@@ -296,6 +296,29 @@ Criterios de aceptación:
 - [ ] El profesional recibe un correo con la nueva solicitud.
 
 Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+
+### Interfaz aprobada por Jesús (2026-12-26)
+**Pantallas**
+- **Ficha:** botón «Solicitar» en cada servicio, solo para visitantes y clientes. El visitante va a `/acceso.html?servicio=ID`; el cliente, a `/solicitar.html?servicio=ID`.
+- **`solicitar.html` y `solicitar.js` (nuevas):** servicio y precio, descripción, dirección, hasta 3 fotos, aviso si el profesional no trabaja en la ciudad del cliente y aviso de perfil incompleto con enlace para completarlo. Al enviar, confirma que ha llegado.
+- **Volver al formulario tras entrar (añadido aprobado):** quien pulsa «Solicitar» sin sesión y entra como cliente, con correo o con Google, vuelve a ese servicio. Lo decide `destinoTrasEntrar(rol, servicioId)` en `publico.js`.
+
+**Rutas, con sesión**
+- `GET /api/servicios/:id/solicitud`, solo cliente: 200 `{ servicio, profesional: { id, nombreComercial }, ciudad, fueraDeZona, completo, faltan }`. `id` del profesional es el de su ficha; `ciudad` es la del perfil del cliente o `null`, y entonces `fueraDeZona` es `false`.
+- `POST /api/solicitudes`, solo cliente, cuerpo `{ servicioId, descripcion, direccion, fotos }` (`fotos` opcional, lista de textos en base64, sin prefijo `data:`): 201 `{ id, estado: 'pendiente' }`. Se guarda todo o nada. La sesión y el rol se comprueban antes de leer el cuerpo.
+- `GET /api/solicitudes/:id/fotos/:fotoId`: la foto, solo para el cliente y el profesional de esa solicitud, con `Cache-Control: private, no-store` y `nosniff`.
+- Errores: 400 datos no válidos; 401 sin sesión; 403 si no es cliente («Solo los clientes pueden pedir servicios»); 404 servicio inexistente o no publicado («Este servicio no está disponible») o foto ajena o inexistente («Foto no encontrada», el mismo en los dos casos); 409 perfil incompleto, con `faltan`; 413 foto o petición demasiado grande; 429 «Ya has hecho 5 solicitudes hoy. Podrás pedir más mañana».
+
+**Lógica:** `prepararSolicitud(usuario, servicioId)`, `crearSolicitud(usuario, entrada)`, `obtenerFotoSolicitud(usuario, solicitudId, fotoId)` → `{ mime, datos }`. Las fotos siguen `validarImagen` (JPG, PNG o WebP, 600 KB).
+
+**Base de datos (tres tablas nuevas)**
+- `solicitudes`: `id`, `cliente_id` y `profesional_id` (de `usuarios`), `servicio_id`, `ciudad_id`, `estado`, `descripcion`, `direccion`, `dia` (AAAA-MM-DD en hora de España), `creada`, `actualizada` y la copia del servicio: `servicio_titulo`, `tipo_precio`, `importe_centimos`, `unidad`, `iva_incluido`, `presupuesto_gratis` y `visita_centimos` (los dos últimos, añadido aprobado).
+- `solicitud_fotos`: `id`, `solicitud_id`, `mime`, `datos`.
+- `solicitud_historial`: `id`, `solicitud_id`, `estado`, `usuario_id`, `momento`.
+- `datos.buscarSolicitud(id)` (fila o `null`), `datos.fotosDeSolicitud(id)` (sin el contenido) y `datos.historialDeSolicitud(id)`.
+- El límite de 5 al día se comprueba en la misma operación que guarda la solicitud.
+
+**Correo:** `enviarNuevaSolicitud(email, { servicio, ciudad })`, al correo de acceso del profesional: título del servicio, ciudad y enlace a su panel, sin teléfono ni dirección del cliente. El texto del usuario se escapa en el HTML. Si falla, la solicitud se guarda y el fallo queda en el log.
 
 ## Tarea 3.5: presupuesto, aceptación y rechazos
 - **Sensible:** no
