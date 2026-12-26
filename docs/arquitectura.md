@@ -24,10 +24,10 @@ timestamp: 2026-11-06
 ## Frontend
 
 - **Páginas públicas:** [cliente/index.html](../cliente/index.html) (buscador, `/`) y [cliente/ficha.html](../cliente/ficha.html) (ficha de un profesional).
-- **Páginas con sesión:** [cliente/acceso.html](../cliente/acceso.html) (inicio de sesión de todos y registro de clientes y profesionales), [cliente/dashboard.html](../cliente/dashboard.html) («Mi perfil» del profesional), [cliente/cliente.html](../cliente/cliente.html) («Mi perfil» del cliente), [cliente/solicitar.html](../cliente/solicitar.html) (pedir un servicio) y [cliente/admin.html](../cliente/admin.html). `cliente/imagenes.js` reduce las fotos antes de enviarlas, tanto en el perfil del profesional como en las solicitudes.
+- **Páginas con sesión:** [cliente/acceso.html](../cliente/acceso.html) (inicio de sesión de todos y registro de clientes y profesionales), [cliente/dashboard.html](../cliente/dashboard.html) («Mi perfil» del profesional), [cliente/cliente.html](../cliente/cliente.html) («Mi perfil» del cliente), [cliente/solicitar.html](../cliente/solicitar.html) (pedir un servicio) y [cliente/admin.html](../cliente/admin.html).
 - **Estilos** en [cliente/css/](../cliente/css/): `base.css` común, `ficha.css` (la ficha del profesional, reutilizada en la vista previa, los resultados y la ficha de ejemplo) y una hoja por página.
 - **Comunicación:** [cliente/rest.js](../cliente/rest.js) es el único archivo del cliente que habla con el servidor (`fetch` contra `/api/...`) y el único que guarda la sesión (`jwt_token` y `rol` en `localStorage`, y la cabecera `Authorization`). Expone el objeto `Rest`: `publico` y `conSesion` para las peticiones JSON, `subirImagen` para el logo y las fotos, `sesion` para leer, guardar y cerrar la sesión, y `alCaducarSesion` para que cada pantalla decida qué hacer ante un 401. No toca la pantalla: devuelve datos o lanza un `Error` con el mensaje del servidor, su `status` y sus `datos`. `test/arquitectura.test.js` comprueba que ningún otro archivo de `cliente/` usa `fetch`.
-- **Presentación:** un archivo por página (`acceso.js`, `buscador.js`, `ficha.js`, `perfil.js`, `cliente.js`, `admin.js`) y cuatro compartidos: `precio.js` (formato de precios), `publico.js` (`rutaPanel`, el único sitio que decide el panel de cada rol, botón de acceso de la barra, enlaces de contacto, logo o iniciales y la tarjeta del profesional, D-32), `campos.js` (autocompletado de ciudades y teléfono con prefijo, para los dos perfiles) e `interfaz.js` (desplegables propios y confirmaciones en el sitio, con su hoja `css/interfaz.css`; D-31). Todos llaman a `Rest` y pintan el texto con `textContent`, nunca como HTML. Cada página carga `rest.js` antes que los scripts que lo usan.
+- **Presentación:** un archivo por página (`acceso.js`, `buscador.js`, `ficha.js`, `perfil.js`, `cliente.js`, `solicitar.js`, `admin.js`) y cinco compartidos: `precio.js` (formato de precios), `publico.js` (`rutaPanel`, el único sitio que decide el panel de cada rol, `destinoTrasEntrar`, botón de acceso de la barra, enlaces de contacto, logo o iniciales y la tarjeta del profesional, D-32), `campos.js` (autocompletado de ciudades y teléfono con prefijo, para los dos perfiles), `imagenes.js` (reduce las fotos antes de enviarlas) e `interfaz.js` (desplegables propios y confirmaciones en el sitio, con su hoja `css/interfaz.css`; D-31). Todos llaman a `Rest` y pintan el texto con `textContent`, nunca como HTML. Cada página carga `rest.js` antes que los scripts que lo usan.
 
 ## Frontera exacta
 
@@ -57,6 +57,9 @@ El navegador cruza la frontera mediante peticiones HTTP a `/api/...`. [servidor/
 | GET | `/api/perfil` | Profesional con sesión válida (su propio perfil) |
 | PUT | `/api/perfil` | Profesional con sesión válida; sustituye el perfil completo (datos, sectores y ciudades) |
 | GET / PUT | `/api/cliente` | Cliente con sesión válida (sus propios datos; 403 para los demás roles) |
+| GET | `/api/servicios/:id/solicitud` | Cliente con sesión válida; 404 si el servicio no está publicado |
+| POST | `/api/solicitudes` | Cliente con sesión válida y perfil completo; 5 al día (D-39) |
+| GET | `/api/solicitudes/:id/fotos/:fotoId` | Solo el cliente y el profesional de esa solicitud; 404 para los demás |
 | POST | `/api/perfil/servicios` | Profesional con sesión válida y perfil guardado |
 | PUT / DELETE | `/api/perfil/servicios/:id` | Profesional con sesión válida, solo sus servicios (RN-02) |
 | PUT / DELETE | `/api/perfil/logo` | Profesional con sesión válida (cuerpo: la imagen, `Content-Type: image/*`) |
