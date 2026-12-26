@@ -247,9 +247,12 @@ describe('Acceso con Google: carreras con otros registros (tarea 2.3)', () => {
   async function pendienteDelAtacante(id) {
     await logica.registrarUsuario('otro-atacante@example.com', 'clave-atacante', 'profesional');
     const { password } = await datos.buscarPorEmail('otro-atacante@example.com');
-    return reactivarReal(id, {
+    const escrita = await reactivarReal(id, {
       password, rol: 'profesional', tokenConfirmacion: 'token-atacante', tokenExpira: Date.now() + 1000000
-    });
+    }, await datos.buscarPorId(id));
+    // Sin esta escritura, G1 y G2 pasarían sin haber habido atacante
+    expect(escrita).toBe(true);
+    expect(await datos.buscarPorId(id)).toEqual(expect.objectContaining({ estado: 'pendiente', password }));
   }
 
   test('G1. Cuenta eliminada: si un registro escribe su contraseña justo tras reactivar, la contraseña del atacante no sirve', async () => {
