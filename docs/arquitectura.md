@@ -8,7 +8,7 @@ timestamp: 2026-11-06
 ## Backend
 
 - **API:** [servidor/api.js](../servidor/api.js). Express sirve los archivos estáticos, valida la autenticación y aplica el rol. También es el punto de composición: comprueba que existe `JWT_SECRET` (si no, no arranca), crea los adaptadores de correo y de Google y los inyecta en la lógica con `logica.configurarCorreo(...)` y `logica.configurarGoogle(...)`. También gestiona la cookie `state` del acceso con Google (D-34).
-- **Lógica:** [servidor/logica.js](../servidor/logica.js). Registro (cuenta pendiente + token de confirmación de 24 h; reactiva cuentas eliminadas y renueva el enlace de las pendientes caducadas, D-36), confirmación de cuenta, inicio de sesión (solo cuentas activas), comprobación de sesión contra la base de datos, estado de usuario, eliminación lógica con sus permisos, bcrypt, JWT y alta automática del administrador.
+- **Lógica:** [servidor/logica.js](../servidor/logica.js). Registro con el tipo de cuenta elegido, `cliente` o `profesional` (D-37; cuenta pendiente + token de confirmación de 24 h; reactiva cuentas eliminadas y renueva el enlace de las pendientes caducadas, D-36), confirmación de cuenta, inicio de sesión (solo cuentas activas), comprobación de sesión contra la base de datos, estado de usuario, eliminación lógica con sus permisos, bcrypt, JWT y alta automática del administrador.
 - **Datos:** [servidor/datos.js](../servidor/datos.js). Acceso asíncrono a SQLite con `@libsql/client`. Al arrancar prepara la base con reintentos (D-33). Elige la base según el entorno: Turso si existe `TURSO_DATABASE_URL`, el archivo `servidor/database.sqlite` (o `DB_PATH`) si no, y una base en memoria en las pruebas (`NODE_ENV=test`). Al arrancar aplica las migraciones: añade `token_confirmacion` y `token_expira`, convierte la columna booleana `confirmado` en `estado` (`pendiente`, `activo` o `eliminado`) y renombra el rol `usuario` a `profesional`. También crea las tablas `sectores` y `ciudades` y las rellena con los datos de [servidor/catalogos.js](../servidor/catalogos.js): los sectores solo si la tabla está vacía (para no deshacer los cambios del administrador) y las ciudades con `INSERT OR IGNORE`.
 - **Perfil:** tablas `perfiles` (uno por usuario), `perfil_sectores` (con la especialidad) y `perfil_ciudades`. `PUT /api/perfil` valida todo antes de escribir y sustituye las listas completas.
 - **Servicios:** tabla `servicios` asociada al perfil y a uno de sus sectores, con el tipo de precio, el importe y el precio de la visita en céntimos (D-25), la unidad y el IVA. `GET /api/perfil` devuelve los servicios con los importes ya en euros.
@@ -21,10 +21,10 @@ timestamp: 2026-11-06
 ## Frontend
 
 - **Páginas públicas:** [cliente/index.html](../cliente/index.html) (buscador, `/`) y [cliente/ficha.html](../cliente/ficha.html) (ficha de un profesional).
-- **Páginas con sesión:** [cliente/acceso.html](../cliente/acceso.html) (inicio de sesión y registro de profesionales y del administrador), [cliente/dashboard.html](../cliente/dashboard.html) («Mi perfil») y [cliente/admin.html](../cliente/admin.html).
+- **Páginas con sesión:** [cliente/acceso.html](../cliente/acceso.html) (inicio de sesión de todos y registro de clientes y profesionales), [cliente/dashboard.html](../cliente/dashboard.html) («Mi perfil» del profesional), [cliente/cliente.html](../cliente/cliente.html) (página del cliente) y [cliente/admin.html](../cliente/admin.html).
 - **Estilos** en [cliente/css/](../cliente/css/): `base.css` común, `ficha.css` (la ficha del profesional, reutilizada en la vista previa, los resultados y la ficha de ejemplo) y una hoja por página.
 - **Comunicación:** [cliente/rest.js](../cliente/rest.js) es el único archivo del cliente que habla con el servidor (`fetch` contra `/api/...`) y el único que guarda la sesión (`jwt_token` y `rol` en `localStorage`, y la cabecera `Authorization`). Expone el objeto `Rest`: `publico` y `conSesion` para las peticiones JSON, `subirImagen` para el logo y las fotos, `sesion` para leer, guardar y cerrar la sesión, y `alCaducarSesion` para que cada pantalla decida qué hacer ante un 401. No toca la pantalla: devuelve datos o lanza un `Error` con el mensaje del servidor, su `status` y sus `datos`. `test/arquitectura.test.js` comprueba que ningún otro archivo de `cliente/` usa `fetch`.
-- **Presentación:** un archivo por página (`acceso.js`, `buscador.js`, `ficha.js`, `perfil.js`, `admin.js`) y tres compartidos: `precio.js` (formato de precios), `publico.js` (botón de acceso de la barra, enlaces de contacto, logo o iniciales y la tarjeta del profesional, D-32) e `interfaz.js` (desplegables propios y confirmaciones en el sitio, con su hoja `css/interfaz.css`; D-31). Todos llaman a `Rest` y pintan el texto con `textContent`, nunca como HTML. Cada página carga `rest.js` antes que los scripts que lo usan.
+- **Presentación:** un archivo por página (`acceso.js`, `buscador.js`, `ficha.js`, `perfil.js`, `cliente.js`, `admin.js`) y tres compartidos: `precio.js` (formato de precios), `publico.js` (`rutaPanel`, el único sitio que decide el panel de cada rol, botón de acceso de la barra, enlaces de contacto, logo o iniciales y la tarjeta del profesional, D-32) e `interfaz.js` (desplegables propios y confirmaciones en el sitio, con su hoja `css/interfaz.css`; D-31). Todos llaman a `Rest` y pintan el texto con `textContent`, nunca como HTML. Cada página carga `rest.js` antes que los scripts que lo usan.
 
 ## Frontera exacta
 
@@ -34,10 +34,10 @@ El navegador cruza la frontera mediante peticiones HTTP a `/api/...`. [servidor/
 
 | Método | Ruta | Quién puede |
 |---|---|---|
-| POST | `/api/usuarios/registro` | Cualquier cliente |
+| POST | `/api/usuarios/registro` | Cualquiera (cuerpo: `email`, `password` y `rol`, que solo puede ser `cliente` o `profesional`) |
 | POST | `/api/usuarios/login` | Cualquier cliente (solo cuentas confirmadas) |
 | GET | `/api/usuarios/confirmar?token=...` | Cualquier cliente con un token válido; redirige a `/acceso.html?confirmacion=...` |
-| GET | `/api/oauth/google` | Cualquier cliente; redirige a Google (RF-04) |
+| GET | `/api/oauth/google?rol=cliente\|profesional` | Cualquiera; redirige a Google (RF-04). El rol viaja en el `state` (D-37) |
 | GET | `/api/oauth/google/retorno?code=&state=` | Vuelta desde Google; redirige a `/acceso.html#google=<token>` o a `/acceso.html?google=error&motivo=...` |
 | GET | `/api/usuarios/me` | Usuario con sesión válida |
 | GET | `/api/usuarios` | Administrador con sesión válida |
@@ -60,7 +60,7 @@ El navegador cruza la frontera mediante peticiones HTTP a `/api/...`. [servidor/
 | DELETE | `/api/perfil/fotos/:id` | Profesional con sesión válida, solo sus fotos (RN-02) |
 | GET | `/api/imagenes/:id` | Cualquier cliente; solo imágenes de cuentas activas (RN-08) |
 
-Una sesión es válida si el token JWT es correcto **y** la cuenta sigue activa en la base de datos; el rol se lee de la base de datos, no del token. El registro no acepta el rol desde el cliente: toda cuenta nueva es `profesional`.
+Una sesión es válida si el token JWT es correcto **y** la cuenta sigue activa en la base de datos; el rol se lee de la base de datos, no del token. Al crear una cuenta, con correo o con Google, se elige el rol, y la lógica solo admite `cliente` y `profesional` (D-37). Las rutas de `/api/perfil` responden 403 a un cliente.
 
 ## Despliegue
 

@@ -63,7 +63,7 @@ Las decisiones D-07 a D-13 del dominio del Sprint 2 están en la especificación
 
 ## D-17: Reactivar las cuentas eliminadas al volver a registrarse
 
-- **Qué se decidió:** Si alguien se registra con el email de una cuenta eliminada, se reutiliza esa misma fila: contraseña nueva, rol `profesional`, estado `pendiente` y nuevo correo de confirmación (RN-11). Cualquier cuenta eliminada se puede reactivar, la haya eliminado su dueño o el administrador.
+- **Qué se decidió:** Si alguien se registra con el email de una cuenta eliminada, se reutiliza esa misma fila: contraseña nueva, el rol elegido al registrarse (D-37), estado `pendiente` y nuevo correo de confirmación (RN-11). Cualquier cuenta eliminada se puede reactivar, la haya eliminado su dueño o el administrador.
 - **Por qué:** El borrado lógico (D-13) deja el email ocupado; sin reactivación, quien elimina su cuenta no podría volver con su correo. Reutilizar la fila conserva la trazabilidad y facilita las pruebas manuales sin crear cuentas de correo nuevas.
 - **Consecuencia:** Eliminar una cuenta no impide que su dueño vuelva; el administrador no tiene un mecanismo de bloqueo permanente.
 - **Estado:** vigente.
@@ -180,8 +180,8 @@ Las decisiones D-07 a D-13 del dominio del Sprint 2 están en la especificación
   2. Google vuelve a `GET /api/oauth/google/retorno`. Si el `state` no coincide con la cookie, se rechaza (protección CSRF). Si coincide, el servidor cambia el código por los datos de la cuenta usando el secreto de cliente, que nunca llega al navegador.
   3. El servidor entrega el mismo JWT que el inicio de sesión con contraseña, en el fragmento de la URL (`/acceso.html#google=...`), que el navegador no envía al servidor ni queda en los registros. `acceso.html` lo guarda y lleva al panel.
 - **Cuentas:** Solo se acepta un email verificado por Google. La cuenta se busca primero por el identificador de Google (columna `google_id`, única) y después por el email:
-  - Email nuevo: profesional activo, sin correo de confirmación.
-  - Cuenta activa con contraseña: se vincula y conserva los dos accesos.
+  - Email nuevo: cuenta activa del tipo elegido (D-37), sin correo de confirmación.
+  - Cuenta activa con contraseña: si es del tipo elegido, se vincula y conserva los dos accesos.
   - Cuenta pendiente de confirmar: se vincula y queda activa, porque Google ya ha verificado el correo; el enlace de confirmación deja de servir y la contraseña del registro se sustituye por una inutilizable, en la misma escritura. Esa contraseña pudo elegirla otra persona que se registró con el correo ajeno sin poder confirmarlo (hito 1, tarea 1.5). La escritura decide con el estado que tiene la cuenta en ese momento, no con el que se leyó antes: conserva la contraseña solo si la cuenta ya está activa y, si no, la sustituye. Así, si otro registro cambia la cuenta entre la lectura y la vinculación, su contraseña tampoco sirve (hito 2, tarea 2.3). Es una excepción a que `datos.js` no decide reglas, como la de D-28 con RN-01: la condición va en el propio `UPDATE` (`CASE WHEN estado = 'activo'`) porque solo así es atómica.
   - Cuenta eliminada: se reactiva desde cero, sin el perfil ni las imágenes de antes, como al volver a registrarse (RN-11, D-17).
 - **Contraseña:** La columna `password` no admite vacíos, así que una cuenta creada con Google guarda el hash de un valor aleatorio que nadie conoce: solo puede entrar con Google.
