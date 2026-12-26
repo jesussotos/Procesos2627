@@ -2,7 +2,7 @@
 
 | Creado | Inicio | Fin | Puntos |
 |---|---|---|---|
-| 2026-12-20 | 2026-12-26 | | 33 |
+| 2026-12-20 | 2026-12-26 | | 35 |
 
 **Objetivo:** que un cliente pueda registrarse, pedir un servicio desde la ficha de un profesional y seguirlo hasta que termine, y que el profesional pueda presupuestarlo, confirmarlo y cerrarlo.
 **Fuera de alcance:** valoraciones y reseñas (ampliación 2), pagos, chat o mensajería, que el administrador vea las solicitudes, caducidad de solicitudes y búsqueda por distancia.
@@ -17,12 +17,12 @@ Para gastar menos sin perder control donde un fallo sale caro, no todas las tare
 
 | Bucle | Tareas | Agentes |
 |---|---|---|
-| **Completo** | 3.1, 3.1.1, 3.4, 3.7 y 3.8 | tester → programador → revisor en Opus |
+| **Completo** | 3.1, 3.1.1, 3.1.2, 3.4, 3.7 y 3.8 | tester → programador → revisor en Opus |
 | **Ligero** | 3.2, 3.3, 3.5 y 3.6 | tester → programador → revisor en Sonnet |
 
 **Seguridad entra una sola vez, al final del hito**, no en cada tarea:
-1. Cuando las 9 tareas estén aprobadas por el revisor, el orquestador lanza a seguridad sobre todos los cambios del hito, desde el commit en que empezó la rama `hito-3` (`git merge-base main hito-3`).
-2. Le pasa las reglas comunes y los criterios de las tareas 3.1, 3.1.1, 3.4, 3.7 y 3.8, que son las sensibles, aunque puede señalar cualquier tarea.
+1. Cuando las 10 tareas estén aprobadas por el revisor, el orquestador lanza a seguridad sobre todos los cambios del hito, desde el commit en que empezó la rama `hito-3` (`git merge-base main hito-3`).
+2. Le pasa las reglas comunes y los criterios de las tareas 3.1, 3.1.1, 3.1.2, 3.4, 3.7 y 3.8, que son las sensibles, aunque puede señalar cualquier tarea.
 3. Si devuelve fallos graves, el orquestador los corrige como una tarea más, **3.9**, con tester, programador y revisor en Opus. Después seguridad vuelve a revisar solo esos cambios. Máximo 3 vueltas, como el resto.
 4. El hito no está terminado hasta que seguridad lo aprueba.
 
@@ -38,6 +38,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 |---|---|---|---|---|---|---|---|---|---|
 | 3.1 | Cuentas de cliente y selector de tipo | agentes | 5 | 2026-12-20 | 2026-12-26 | 2026-12-26 | | 1 | |
 | 3.1.1 | Reactivar una cuenta solo si no ha cambiado | agentes | 2 | 2026-12-26 | 2026-12-26 | 2026-12-26 | | 3 | |
+| 3.1.2 | Deshacer y activar cuentas solo si no han cambiado | agentes | 2 | 2026-12-26 | | | | 0 | |
 | 3.2 | Perfil del cliente | agentes | 3 | 2026-12-20 | 2026-12-26 | | | 0 | |
 | 3.3 | Límite de registros por conexión | agentes | 2 | 2026-12-20 | | | | 0 | |
 | 3.4 | Pedir un servicio | agentes | 5 | 2026-12-20 | | | | 0 | |
@@ -173,10 +174,33 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 - Vuelta 1 (orquestador), pruebas: fallaban G1 y G2 de `test/acceso-google.test.js`, porque una cuarta llamada a `datos.reactivar`, por un alias, seguía con la firma antigua. La corrigió el tester.
 - Vuelta 2, revisor (Opus), código (grave, reproducido): reactivar y borrar son consultas separadas. Si la base falla entre las dos, la cuenta queda reactivada con el perfil y las imágenes antiguos, que ya nada borra y pueden volver a publicarse (incumple D-17). Arreglo: `datos.reactivar` hace las dos cosas en una sola operación atómica, con la misma firma.
 - Menor (revisor, residual): un perfil que el dueño guarde entre la reactivación y el borrado se pierde. Lo cierra el mismo arreglo.
-- Deuda anterior (revisor): si falla el correo al reactivar una cuenta eliminada (`marcarEliminado`, reproducido) o en un alta nueva (`eliminarPorEmail`, solo leído), se deshace la cuenta aunque su dueño la acabe de activar con Google. Ya estaba apuntado en la 2.3. `datos.confirmar` activa por `id`, sin exigir el enlace leído. **Pendiente de que Jesús decida.**
+- Deuda anterior (revisor): si falla el correo al reactivar una cuenta eliminada (`marcarEliminado`, reproducido) o en un alta nueva (`eliminarPorEmail`, solo leído), se deshace la cuenta aunque su dueño la acabe de activar con Google. Ya estaba apuntado en la 2.3. `datos.confirmar` activa por `id`, sin exigir el enlace leído. Jesús decidió el 2026-12-26 arreglarlo en la tarea 3.1.2.
 - Vuelta 3: `datos.reactivar` borra y reactiva en un solo `batch`. Aprobada por el revisor (Opus): alteró el código de 12 formas y las pruebas detectaron todas. Leyó el cliente de Turso y la operación también es atómica allí; no se ha probado contra Turso.
 - Menor (revisor, código): el comentario anterior a `datos.reactivar` en `registrarUsuario` junta dos ideas y se lee mal.
-- Deuda anterior (revisor, reproducida): si una cuenta se elimina entre la lectura y `vincularGoogle`, la entrada con Google la vuelve a activar con sus datos antiguos (incumple D-17). Solo entra el dueño del correo. **Pendiente de que Jesús decida**, junto con la anterior.
+- Deuda anterior (revisor, reproducida): si una cuenta se elimina entre la lectura y `vincularGoogle`, la entrada con Google la vuelve a activar con sus datos antiguos (incumple D-17). Solo entra el dueño del correo. Va también en la 3.1.2.
+
+## Tarea 3.1.2: deshacer y activar cuentas solo si no han cambiado
+Añadida por Jesús el 2026-12-26. Se hace justo después de la 3.2.
+- **Sensible:** sí
+- **Bucle:** completo
+- **Estado:** pendiente (criterios e interfaz propuestos, sin aprobar)
+
+Criterios de aceptación (propuestos):
+- [ ] Si falla el correo al volver a registrar una cuenta eliminada, solo vuelve a eliminada si nadie la ha cambiado mientras tanto. Si su dueño ha entrado con Google, se queda activa como la dejó él.
+- [ ] Si falla el correo en un alta nueva, la cuenta solo se borra si nadie la ha cambiado mientras tanto.
+- [ ] Si una cuenta se elimina mientras alguien entra en ella con Google, sigue eliminada y la entrada responde «No se pudo completar el acceso con Google. Inténtalo de nuevo». Al reintentarlo, empieza de cero (D-17).
+- [ ] Un enlace de confirmación solo activa la cuenta si sigue pendiente y con ese mismo enlace. Si no, responde «El enlace de confirmación no es válido o ya se ha usado».
+- [ ] Sin cambios simultáneos, todo funciona como hasta ahora.
+- [ ] Las pruebas reproducen los casos forzando el orden de las operaciones.
+
+Interfaz (propuesta), sin cambios en rutas ni en la base de datos. Cada función decide en una sola escritura y devuelve `true` o `false`:
+- `datos.volverAEliminado(id, tokenEsperado)`, nueva, para deshacer una reactivación. `marcarEliminado` queda para eliminar una cuenta a petición.
+- `datos.eliminarPorEmail(email, tokenEsperado)`.
+- `datos.vincularGoogle(...)`, misma firma: ya no activa una cuenta eliminada.
+- `datos.confirmar(id, tokenEsperado)`.
+- Pruebas antiguas que cambian lo que comprueban: V3 de `test/acceso-google.test.js` y el caso «En estado eliminado» de `test/cuentas-cliente.test.js`, que hoy exigen que `vincularGoogle` active una cuenta eliminada. Pasan a exigir `false` y la fila sin cambios.
+
+Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 
 ## Tarea 3.2: perfil del cliente
 - **Sensible:** no
