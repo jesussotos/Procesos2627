@@ -44,12 +44,12 @@ describe('Acceso con Google y cuentas pendientes (tarea 1.5)', () => {
 
   async function entrarConGoogle(email, { googleId = `g-${email}`, emailVerificado = true } = {}) {
     logica.configurarGoogle(crearGoogleFalso({ googleId, email, emailVerificado }));
-    return logica.entrarConGoogle('codigo-valido');
+    return logica.entrarConGoogle('codigo-valido', 'profesional');
   }
 
   // El atacante se registra con el correo de otro y no puede confirmarlo
   async function registrarPendiente(email = 'victima@gmail.com', password = 'clave-atacante') {
-    await logica.registrarUsuario(email, password);
+    await logica.registrarUsuario(email, password, 'profesional');
     return { enlace: correo.ultimoToken(), fila: await datos.buscarPorEmail(email) };
   }
 
@@ -103,7 +103,8 @@ describe('Acceso con Google y cuentas pendientes (tarea 1.5)', () => {
     await entrarConGoogle('victima@gmail.com', { googleId: 'g-dueno' });
 
     expect(espias.vincularGoogle).toHaveBeenCalledTimes(1);
-    const [id, googleId, password] = espias.vincularGoogle.mock.calls[0];
+    const [id, googleId, password, rol] = espias.vincularGoogle.mock.calls[0];
+    expect(rol).toBe('profesional');
     expect(id).toBe(fila.id);
     expect(googleId).toBe('g-dueno');
     expect(password).toBeDefined();
@@ -133,7 +134,7 @@ describe('Acceso con Google y cuentas pendientes (tarea 1.5)', () => {
 
   // --- Criterio 5 ---
   test('C5. Una cuenta activa con contraseña se vincula y su contraseña sigue funcionando', async () => {
-    await logica.registrarUsuario('activa@gmail.com', 'mi-clave');
+    await logica.registrarUsuario('activa@gmail.com', 'mi-clave', 'profesional');
     await logica.confirmarCuenta(correo.ultimoToken());
     const antes = await datos.buscarPorEmail('activa@gmail.com');
     const espias = espiarEscrituras();
@@ -151,6 +152,7 @@ describe('Acceso con Google y cuentas pendientes (tarea 1.5)', () => {
     expect(typeof terceroC5).toBe('string');
     expect(terceroC5.length).toBeGreaterThan(0);
     expect(terceroC5).not.toBe(antes.password);
+    expect(espias.vincularGoogle.mock.calls[0][3]).toBe('profesional');
     const res = await logica.iniciarSesion('activa@gmail.com', 'mi-clave');
     expect(res.usuario.id).toBe(antes.id);
   });
@@ -164,7 +166,7 @@ describe('Acceso con Google y cuentas pendientes (tarea 1.5)', () => {
   });
 
   test('C6b. Una cuenta eliminada se reactiva sin perfil y su contraseña antigua no vale', async () => {
-    await logica.registrarUsuario('vuelve@gmail.com', '123456');
+    await logica.registrarUsuario('vuelve@gmail.com', '123456', 'profesional');
     await logica.confirmarCuenta(correo.ultimoToken());
     const { token } = await logica.iniciarSesion('vuelve@gmail.com', '123456');
     const sesion = await logica.comprobarSesion(token);
@@ -221,11 +223,11 @@ describe('Acceso con Google: carreras con otros registros (tarea 2.3)', () => {
 
   async function entrar(email, googleId = `g-${email}`) {
     logica.configurarGoogle(crearGoogleFalso({ googleId, email, emailVerificado: true }));
-    return logica.entrarConGoogle('codigo-valido');
+    return logica.entrarConGoogle('codigo-valido', 'profesional');
   }
 
   async function activa(email, password) {
-    await logica.registrarUsuario(email, password);
+    await logica.registrarUsuario(email, password, 'profesional');
     await logica.confirmarCuenta(correo.ultimoToken());
     return datos.buscarPorEmail(email);
   }
@@ -243,7 +245,7 @@ describe('Acceso con Google: carreras con otros registros (tarea 2.3)', () => {
 
   // Simula el registro del atacante: contraseña 'clave-atacante' ya cifrada, cuenta pendiente
   async function pendienteDelAtacante(id) {
-    await logica.registrarUsuario('otro-atacante@example.com', 'clave-atacante');
+    await logica.registrarUsuario('otro-atacante@example.com', 'clave-atacante', 'profesional');
     const { password } = await datos.buscarPorEmail('otro-atacante@example.com');
     return reactivarReal(id, {
       password, rol: 'profesional', tokenConfirmacion: 'token-atacante', tokenExpira: Date.now() + 1000000
@@ -300,7 +302,7 @@ describe('Acceso con Google: carreras con otros registros (tarea 2.3)', () => {
   test('G4. vincularGoogle recibe siempre una contraseña inutilizable como tercer argumento (activa, pendiente y eliminada)', async () => {
     const espia = jest.spyOn(datos, 'vincularGoogle');
     await activa('a@gmail.com', 'clave-a');
-    await logica.registrarUsuario('p@gmail.com', 'clave-p');
+    await logica.registrarUsuario('p@gmail.com', 'clave-p', 'profesional');
     await eliminada('e@gmail.com', 'clave-e');
 
     await entrar('a@gmail.com');
@@ -312,13 +314,14 @@ describe('Acceso con Google: carreras con otros registros (tarea 2.3)', () => {
       expect(llamada[2]).toBeDefined();
       expect(typeof llamada[2]).toBe('string');
       expect(llamada[2].length).toBeGreaterThan(0);
+      expect(llamada[3]).toBe('profesional');
     }
   });
 
   describe('datos.vincularGoogle', () => {
     test('V1. Con la fila activa conserva la contraseña y vincula', async () => {
       const fila = await activa('a@gmail.com', 'clave-a');
-      await datos.vincularGoogle(fila.id, 'g-1', 'inutilizable-1');
+      await datos.vincularGoogle(fila.id, 'g-1', 'inutilizable-1', 'profesional');
       const despues = await datos.buscarPorId(fila.id);
       expect(despues.password).toBe(fila.password);
       expect(despues.google_id).toBe('g-1');
@@ -326,9 +329,9 @@ describe('Acceso con Google: carreras con otros registros (tarea 2.3)', () => {
     });
 
     test('V2. Con la fila pendiente pone la contraseña nueva, activa y anula el enlace', async () => {
-      await logica.registrarUsuario('p@gmail.com', 'clave-p');
+      await logica.registrarUsuario('p@gmail.com', 'clave-p', 'profesional');
       const fila = await datos.buscarPorEmail('p@gmail.com');
-      await datos.vincularGoogle(fila.id, 'g-2', 'inutilizable-2');
+      await datos.vincularGoogle(fila.id, 'g-2', 'inutilizable-2', 'profesional');
       const despues = await datos.buscarPorId(fila.id);
       expect(despues.password).toBe('inutilizable-2');
       expect(despues.google_id).toBe('g-2');
@@ -339,7 +342,7 @@ describe('Acceso con Google: carreras con otros registros (tarea 2.3)', () => {
     test('V3. Con la fila eliminada pone la contraseña nueva y la deja activa', async () => {
       const fila = await eliminada('e@gmail.com', 'clave-e');
       expect(fila.estado).toBe('eliminado');
-      await datos.vincularGoogle(fila.id, 'g-3', 'inutilizable-3');
+      await datos.vincularGoogle(fila.id, 'g-3', 'inutilizable-3', 'profesional');
       const despues = await datos.buscarPorId(fila.id);
       expect(despues.password).toBe('inutilizable-3');
       expect(despues.google_id).toBe('g-3');

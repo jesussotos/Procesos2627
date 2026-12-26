@@ -43,7 +43,7 @@ describe('Confirmación de cuenta y enlace caducado', () => {
 
   // Cuenta pendiente cuyo primer enlace ya ha caducado
   async function pendienteCaducada(email = 'ana@example.com', password = 'primera1') {
-    await logica.registrarUsuario(email, password);
+    await logica.registrarUsuario(email, password, 'profesional');
     const tokenViejo = correo.ultimoToken();
     avanzar(24 * HORA + 60 * 1000);
     return tokenViejo;
@@ -57,7 +57,7 @@ describe('Confirmación de cuenta y enlace caducado', () => {
 
   test('1. Criterio 1: con el enlace caducado se puede registrar otra vez y llega un enlace nuevo', async () => {
     await pendienteCaducada();
-    const res = await logica.registrarUsuario('ana@example.com', 'segunda2');
+    const res = await logica.registrarUsuario('ana@example.com', 'segunda2', 'profesional');
     expect(res).toEqual({ email: 'ana@example.com', rol: 'profesional', estado: 'pendiente' });
     expect(correo.enviados).toHaveLength(2);
     expect(correo.enviados[1].email).toBe('ana@example.com');
@@ -65,7 +65,7 @@ describe('Confirmación de cuenta y enlace caducado', () => {
 
   test('1b. Criterio 1: el enlace nuevo vale 24 horas y no más', async () => {
     await pendienteCaducada();
-    await logica.registrarUsuario('ana@example.com', 'segunda2');
+    await logica.registrarUsuario('ana@example.com', 'segunda2', 'profesional');
     const fila = await datos.buscarPorEmail('ana@example.com');
     expect(Math.abs(fila.token_expira - (ahora + 24 * HORA))).toBeLessThan(5000);
 
@@ -76,7 +76,7 @@ describe('Confirmación de cuenta y enlace caducado', () => {
 
   test('1c. Criterio 1: el enlace nuevo caduca pasadas 24 horas', async () => {
     await pendienteCaducada();
-    await logica.registrarUsuario('ana@example.com', 'segunda2');
+    await logica.registrarUsuario('ana@example.com', 'segunda2', 'profesional');
     const tokenNuevo = correo.ultimoToken();
     avanzar(24 * HORA + 60 * 1000);
     await expect(logica.confirmarCuenta(tokenNuevo)).rejects.toThrow(/^El enlace de confirmación ha caducado/);
@@ -85,7 +85,7 @@ describe('Confirmación de cuenta y enlace caducado', () => {
   test('2. Criterio 2: se reutiliza la misma cuenta, sin duplicados', async () => {
     await pendienteCaducada();
     const antes = await datos.buscarPorEmail('ana@example.com');
-    await logica.registrarUsuario('ana@example.com', 'segunda2');
+    await logica.registrarUsuario('ana@example.com', 'segunda2', 'profesional');
     const despues = await datos.buscarPorEmail('ana@example.com');
     expect(despues.id).toBe(antes.id);
     expect(await contarConEmail('ana@example.com')).toBe(1);
@@ -93,7 +93,7 @@ describe('Confirmación de cuenta y enlace caducado', () => {
 
   test('3. Criterio 3: tras confirmar con el enlace nuevo entra con la contraseña del último registro', async () => {
     await pendienteCaducada();
-    await logica.registrarUsuario('ana@example.com', 'segunda2');
+    await logica.registrarUsuario('ana@example.com', 'segunda2', 'profesional');
     await logica.confirmarCuenta(correo.ultimoToken());
 
     const res = await logica.iniciarSesion('ana@example.com', 'segunda2');
@@ -104,7 +104,7 @@ describe('Confirmación de cuenta y enlace caducado', () => {
 
   test('4. Criterio 4: el enlace antiguo no sirve después de renovarlo', async () => {
     const tokenViejo = await pendienteCaducada();
-    await logica.registrarUsuario('ana@example.com', 'segunda2');
+    await logica.registrarUsuario('ana@example.com', 'segunda2', 'profesional');
     expect(correo.ultimoToken()).not.toBe(tokenViejo);
     await expect(logica.confirmarCuenta(tokenViejo)).rejects.toThrow();
     // Sigue pendiente: el enlace viejo no la activó
@@ -114,17 +114,17 @@ describe('Confirmación de cuenta y enlace caducado', () => {
 
   test('4b. Criterio 4: el enlace antiguo da "no es válido" (ya no existe), no "caducado"', async () => {
     const tokenViejo = await pendienteCaducada();
-    await logica.registrarUsuario('ana@example.com', 'segunda2');
+    await logica.registrarUsuario('ana@example.com', 'segunda2', 'profesional');
     await expect(logica.confirmarCuenta(tokenViejo))
       .rejects.toThrow('El enlace de confirmación no es válido o ya se ha usado');
   });
 
   test('5. Criterio 5: con el enlace aún válido no se puede registrar otra vez', async () => {
-    await logica.registrarUsuario('ana@example.com', 'primera1');
+    await logica.registrarUsuario('ana@example.com', 'primera1', 'profesional');
     const antes = await datos.buscarPorEmail('ana@example.com');
     avanzar(23 * HORA);
 
-    await expect(logica.registrarUsuario('ana@example.com', 'segunda2'))
+    await expect(logica.registrarUsuario('ana@example.com', 'segunda2', 'profesional'))
       .rejects.toThrow('El usuario ya existe');
 
     expect(correo.enviados).toHaveLength(1);
@@ -138,17 +138,17 @@ describe('Confirmación de cuenta y enlace caducado', () => {
   });
 
   test('6a. Criterio 6: una cuenta activa sigue respondiendo "El usuario ya existe"', async () => {
-    await logica.registrarUsuario('ana@example.com', 'primera1');
+    await logica.registrarUsuario('ana@example.com', 'primera1', 'profesional');
     await logica.confirmarCuenta(correo.ultimoToken());
     avanzar(48 * HORA);
-    await expect(logica.registrarUsuario('ana@example.com', 'segunda2'))
+    await expect(logica.registrarUsuario('ana@example.com', 'segunda2', 'profesional'))
       .rejects.toThrow('El usuario ya existe');
     expect(correo.enviados).toHaveLength(1);
     await expect(logica.iniciarSesion('ana@example.com', 'primera1')).resolves.toBeDefined();
   });
 
   test('6b. Criterio 6 (D-17): una cuenta eliminada se reactiva: mismo id, pendiente, sin perfil ni imágenes', async () => {
-    await logica.registrarUsuario('vuelve@example.com', '123456');
+    await logica.registrarUsuario('vuelve@example.com', '123456', 'profesional');
     await logica.confirmarCuenta(correo.ultimoToken());
     const { token } = await logica.iniciarSesion('vuelve@example.com', '123456');
     const usuario = await logica.comprobarSesion(token);
@@ -159,7 +159,7 @@ describe('Confirmación de cuenta y enlace caducado', () => {
     await logica.subirFoto(usuario, JPG);
     await logica.eliminarUsuario(usuario, usuario.id);
 
-    const reactivado = await logica.registrarUsuario('vuelve@example.com', 'nueva123');
+    const reactivado = await logica.registrarUsuario('vuelve@example.com', 'nueva123', 'profesional');
     expect(reactivado.estado).toBe('pendiente');
     expect((await datos.buscarPorEmail('vuelve@example.com')).id).toBe(usuario.id);
     await expect(logica.iniciarSesion('vuelve@example.com', 'nueva123'))
@@ -180,12 +180,12 @@ describe('Confirmación de cuenta y enlace caducado', () => {
   test('7a. Criterio 7: si falla el correo al renovar, da el mensaje y se puede reintentar en el momento', async () => {
     await pendienteCaducada();
     logica.configurarCorreo(correoQueFalla());
-    await expect(logica.registrarUsuario('ana@example.com', 'segunda2'))
+    await expect(logica.registrarUsuario('ana@example.com', 'segunda2', 'profesional'))
       .rejects.toThrow('No se pudo enviar el correo de confirmación. Inténtalo de nuevo más tarde');
 
     // Mismo instante simulado, correo recuperado
     logica.configurarCorreo(correo);
-    const res = await logica.registrarUsuario('ana@example.com', 'tercera3');
+    const res = await logica.registrarUsuario('ana@example.com', 'tercera3', 'profesional');
     expect(res.estado).toBe('pendiente');
     expect(correo.enviados).toHaveLength(2);
 
@@ -198,7 +198,7 @@ describe('Confirmación de cuenta y enlace caducado', () => {
     const tokenViejo = await pendienteCaducada();
     const antes = await datos.buscarPorEmail('ana@example.com');
     logica.configurarCorreo(correoQueFalla());
-    await expect(logica.registrarUsuario('ana@example.com', 'segunda2')).rejects.toThrow();
+    await expect(logica.registrarUsuario('ana@example.com', 'segunda2', 'profesional')).rejects.toThrow();
 
     const despues = await datos.buscarPorEmail('ana@example.com');
     expect(despues.id).toBe(antes.id);
@@ -212,10 +212,10 @@ describe('Confirmación de cuenta y enlace caducado', () => {
 
   test('7c. Criterio 7: el fallo en un registro nuevo permite reintentar en el momento', async () => {
     logica.configurarCorreo(correoQueFalla());
-    await expect(logica.registrarUsuario('nuevo@example.com', 'primera1'))
+    await expect(logica.registrarUsuario('nuevo@example.com', 'primera1', 'profesional'))
       .rejects.toThrow('No se pudo enviar el correo de confirmación. Inténtalo de nuevo más tarde');
     logica.configurarCorreo(correo);
-    await expect(logica.registrarUsuario('nuevo@example.com', 'segunda2')).resolves.toMatchObject({ estado: 'pendiente' });
+    await expect(logica.registrarUsuario('nuevo@example.com', 'segunda2', 'profesional')).resolves.toMatchObject({ estado: 'pendiente' });
     await logica.confirmarCuenta(correo.ultimoToken());
     await expect(logica.iniciarSesion('nuevo@example.com', 'segunda2')).resolves.toBeDefined();
   });
@@ -241,7 +241,7 @@ describe('Confirmación de cuenta y enlace caducado', () => {
       correo = crearCorreoFalso();
       logica.configurarCorreo(correo);
       ahora = T0;
-      await logica.registrarUsuario('ana@example.com', 'primera1');
+      await logica.registrarUsuario('ana@example.com', 'primera1', 'profesional');
       const fila = await datos.buscarPorEmail('ana@example.com');
       return { token: correo.ultimoToken(), T: Number(fila.token_expira) };
     }
@@ -249,7 +249,7 @@ describe('Confirmación de cuenta y enlace caducado', () => {
     test('9a. Con Date.now() = T el enlace sigue vigente: registrar falla y confirmar funciona', async () => {
       const { T } = await preparar();
       ahora = T;
-      await expect(logica.registrarUsuario('ana@example.com', 'segunda2'))
+      await expect(logica.registrarUsuario('ana@example.com', 'segunda2', 'profesional'))
         .rejects.toThrow('El usuario ya existe');
       expect(correo.enviados).toHaveLength(1);
 
@@ -261,7 +261,7 @@ describe('Confirmación de cuenta y enlace caducado', () => {
     test('9b. Con Date.now() = T + 1 el enlace ha caducado: registrar renueva y confirmar lanza caducado', async () => {
       const { T } = await preparar();
       ahora = T + 1;
-      await expect(logica.registrarUsuario('ana@example.com', 'segunda2'))
+      await expect(logica.registrarUsuario('ana@example.com', 'segunda2', 'profesional'))
         .resolves.toMatchObject({ estado: 'pendiente' });
       expect(correo.enviados).toHaveLength(2);
 
@@ -304,7 +304,7 @@ describe('Vuelta atrás de la renovación del enlace caducado (tarea 2.3)', () =
   const MENSAJE = 'No se pudo enviar el correo de confirmación. Inténtalo de nuevo más tarde';
 
   async function pendienteCaducada(email = 'ana@example.com', password = 'primera1') {
-    await logica.registrarUsuario(email, password);
+    await logica.registrarUsuario(email, password, 'profesional');
     avanzar(24 * HORA + 60 * 1000);
     return datos.buscarPorEmail(email);
   }
@@ -330,12 +330,12 @@ describe('Vuelta atrás de la renovación del enlace caducado (tarea 2.3)', () =
     logica.configurarGoogle(googleDe('ana@example.com'));
     logica.configurarCorreo({
       enviarConfirmacion: async () => {
-        await logica.entrarConGoogle('codigo-valido');
+        await logica.entrarConGoogle('codigo-valido', 'profesional');
         throw new Error('Brevo caído');
       }
     });
 
-    await expect(logica.registrarUsuario('ana@example.com', 'segunda2')).rejects.toThrow(MENSAJE);
+    await expect(logica.registrarUsuario('ana@example.com', 'segunda2', 'profesional')).rejects.toThrow(MENSAJE);
 
     const despues = await datos.buscarPorEmail('ana@example.com');
     expect(despues.id).toBe(antes.id);
@@ -344,7 +344,7 @@ describe('Vuelta atrás de la renovación del enlace caducado (tarea 2.3)', () =
     expect(despues.token_confirmacion).toBeNull();
     await expect(logica.iniciarSesion('ana@example.com', 'primera1')).rejects.toThrow('Credenciales incorrectas');
     await expect(logica.iniciarSesion('ana@example.com', 'segunda2')).rejects.toThrow('Credenciales incorrectas');
-    const otra = await logica.entrarConGoogle('codigo-valido');
+    const otra = await logica.entrarConGoogle('codigo-valido', 'profesional');
     expect(otra.usuario.id).toBe(antes.id);
   });
 
@@ -360,7 +360,7 @@ describe('Vuelta atrás de la renovación del enlace caducado (tarea 2.3)', () =
       }
     });
 
-    await expect(logica.registrarUsuario('ana@example.com', 'segunda2')).rejects.toThrow(MENSAJE);
+    await expect(logica.registrarUsuario('ana@example.com', 'segunda2', 'profesional')).rejects.toThrow(MENSAJE);
 
     const despues = await datos.buscarPorEmail('ana@example.com');
     expect(despues.token_confirmacion).toBe('token-segundo');
@@ -374,7 +374,7 @@ describe('Vuelta atrás de la renovación del enlace caducado (tarea 2.3)', () =
     const espia = jest.spyOn(datos, 'restaurarSiNoCambio');
     logica.configurarCorreo(correoQueFalla());
 
-    await expect(logica.registrarUsuario('ana@example.com', 'segunda2')).rejects.toThrow(MENSAJE);
+    await expect(logica.registrarUsuario('ana@example.com', 'segunda2', 'profesional')).rejects.toThrow(MENSAJE);
 
     expect(espia).toHaveBeenCalledTimes(1);
     await expect(espia.mock.results[0].value).resolves.toBe(true);
@@ -416,7 +416,7 @@ describe('Vuelta atrás de la renovación del enlace caducado (tarea 2.3)', () =
       const antes = await pendienteCaducada();
       await logica.confirmarCuenta(antes.token_confirmacion).catch(() => {});
       // Un enlace caducado no activa: se renueva y se confirma para dejar la fila activa y sin token
-      await logica.registrarUsuario('ana@example.com', 'segunda2');
+      await logica.registrarUsuario('ana@example.com', 'segunda2', 'profesional');
       await logica.confirmarCuenta(correo.ultimoToken());
       const activa = await datos.buscarPorId(antes.id);
       expect(activa.token_confirmacion).toBeNull();

@@ -14,7 +14,7 @@ describe('Tarea 2.2: precio de referencia con unidad (#40) y web sin credenciale
   });
 
   async function crearSesion(email) {
-    await logica.registrarUsuario(email, '123456');
+    await logica.registrarUsuario(email, '123456', 'profesional');
     await logica.confirmarCuenta(enviados[enviados.length - 1].token);
     const { token } = await logica.iniciarSesion(email, '123456');
     return { usuario: await logica.comprobarSesion(token) };

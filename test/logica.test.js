@@ -3,6 +3,7 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || 'secreto-solo-para-pruebas';
 
 const logica = require('../servidor/logica');
 const datos = require('../servidor/datos');
+const bcrypt = require('bcryptjs');
 
 // Adaptador de correo falso: no envía nada, guarda los tokens para poder confirmar
 function crearCorreoFalso() {
@@ -38,20 +39,26 @@ describe('Pruebas unitarias de la capa de lógica', () => {
   });
 
   // Registra y confirma, como haría el usuario al pulsar el enlace del correo
-  async function registrarYConfirmar(email, password, rol) {
+  async function registrarYConfirmar(email, password, rol = 'profesional') {
     await logica.registrarUsuario(email, password, rol);
     await logica.confirmarCuenta(correo.ultimoToken());
   }
 
+  // El administrador no se puede registrar (D-37): se guarda directamente, ya activo
+  async function crearAdmin(email, password) {
+    await datos.guardar({ email, password: await bcrypt.hash(password, 10), rol: 'admin', estado: 'activo' });
+  }
+
   // Registra, confirma e inicia sesión; devuelve el usuario tal como lo ve la API ({ id, email, rol })
   async function crearSesion(email, rol) {
-    await registrarYConfirmar(email, '123456', rol);
+    if (rol === 'admin') await crearAdmin(email, '123456');
+    else await registrarYConfirmar(email, '123456', rol);
     const { token } = await logica.iniciarSesion(email, '123456');
     return { token, usuario: await logica.comprobarSesion(token) };
   }
 
   test('1. Debe registrar un usuario pendiente y enviarle el correo de confirmación', async () => {
-    const usuario = await logica.registrarUsuario('test3@example.com', '123456');
+    const usuario = await logica.registrarUsuario('test3@example.com', '123456', 'profesional');
     expect(usuario.email).toBe('test3@example.com');
     expect(usuario.rol).toBe('profesional');
     expect(usuario.estado).toBe('pendiente');
@@ -67,21 +74,21 @@ describe('Pruebas unitarias de la capa de lógica', () => {
   });
 
   test('3. Error: No debe permitir registrar un email ya existente', async () => {
-    await logica.registrarUsuario('duplicado@example.com', '123456');
+    await logica.registrarUsuario('duplicado@example.com', '123456', 'profesional');
     await expect(
-      logica.registrarUsuario('duplicado@example.com', 'otra')
+      logica.registrarUsuario('duplicado@example.com', 'otra', 'profesional')
     ).rejects.toThrow('El usuario ya existe');
   });
 
   test('4. Debe registrar un usuario con rol admin y verificar el token', async () => {
-    await registrarYConfirmar('admin@example.com', '123456', 'admin');
+    await crearAdmin('admin@example.com', '123456');
     const res = await logica.iniciarSesion('admin@example.com', '123456');
     const decoded = logica.verificarToken(res.token);
     expect(decoded.rol).toBe('admin');
   });
 
   test('5. Error: Una cuenta pendiente de confirmar no puede iniciar sesión', async () => {
-    await logica.registrarUsuario('pendiente@example.com', '123456');
+    await logica.registrarUsuario('pendiente@example.com', '123456', 'profesional');
     await expect(
       logica.iniciarSesion('pendiente@example.com', '123456')
     ).rejects.toThrow('Debes confirmar tu correo antes de iniciar sesión');
@@ -94,7 +101,7 @@ describe('Pruebas unitarias de la capa de lógica', () => {
   });
 
   test('7. Error: El enlace de confirmación no se puede usar dos veces', async () => {
-    await logica.registrarUsuario('doble@example.com', '123456');
+    await logica.registrarUsuario('doble@example.com', '123456', 'profesional');
     const token = correo.ultimoToken();
     await logica.confirmarCuenta(token);
     await expect(logica.confirmarCuenta(token)).rejects.toThrow('no es válido');
@@ -105,7 +112,7 @@ describe('Pruebas unitarias de la capa de lógica', () => {
       enviarConfirmacion: async () => { throw new Error('Brevo caído'); }
     });
     await expect(
-      logica.registrarUsuario('sincorreo@example.com', '123456')
+      logica.registrarUsuario('sincorreo@example.com', '123456', 'profesional')
     ).rejects.toThrow('No se pudo enviar el correo de confirmación');
     expect(await datos.buscarPorEmail('sincorreo@example.com')).toBeNull();
   });
@@ -126,7 +133,7 @@ describe('Pruebas unitarias de la capa de lógica', () => {
   // --- Sprint 2: estado de usuario, eliminación y reactivación ---
 
   test('10. RF-08: Un usuario solo está activo tras confirmar su correo', async () => {
-    await logica.registrarUsuario('estado@example.com', '123456');
+    await logica.registrarUsuario('estado@example.com', '123456', 'profesional');
     const { id } = await datos.buscarPorEmail('estado@example.com');
     expect((await logica.usuarioActivo(id)).activo).toBe(false);
 
@@ -185,7 +192,7 @@ describe('Pruebas unitarias de la capa de lógica', () => {
     const { usuario } = await crearSesion('vuelve@example.com');
     await logica.eliminarUsuario(usuario, usuario.id);
 
-    const reactivado = await logica.registrarUsuario('vuelve@example.com', 'nueva123');
+    const reactivado = await logica.registrarUsuario('vuelve@example.com', 'nueva123', 'profesional');
     expect(reactivado.estado).toBe('pendiente');
     await logica.confirmarCuenta(correo.ultimoToken());
 
@@ -199,7 +206,7 @@ describe('Pruebas unitarias de la capa de lógica', () => {
 
   test('19. El listado del administrador muestra email, rol y estado', async () => {
     await crearSesion('activo@example.com');
-    await logica.registrarUsuario('pendiente@example.com', '123456');
+    await logica.registrarUsuario('pendiente@example.com', '123456', 'profesional');
     const lista = await logica.listarUsuarios();
     expect(lista).toEqual(expect.arrayContaining([
       expect.objectContaining({ email: 'activo@example.com', rol: 'profesional', estado: 'activo' }),
@@ -391,7 +398,7 @@ describe('Pruebas unitarias de la capa de lógica', () => {
     await logica.guardarPerfil(usuario, await perfilBase());
     await logica.eliminarUsuario(usuario, usuario.id);
 
-    await logica.registrarUsuario('vuelve@example.com', 'nueva123');
+    await logica.registrarUsuario('vuelve@example.com', 'nueva123', 'profesional');
     await logica.confirmarCuenta(correo.ultimoToken());
     expect((await logica.obtenerPerfil(usuario)).existe).toBe(false);
   });
@@ -452,7 +459,7 @@ describe('Pruebas unitarias de la capa de lógica', () => {
     await logica.subirLogo(usuario, PNG());
     await logica.subirFoto(usuario, JPG());
     await logica.eliminarUsuario(usuario, usuario.id);
-    await logica.registrarUsuario('vuelve@example.com', 'nueva123');
+    await logica.registrarUsuario('vuelve@example.com', 'nueva123', 'profesional');
     await logica.confirmarCuenta(correo.ultimoToken());
     const perfil = await logica.obtenerPerfil(usuario);
     expect(perfil.logo).toBeNull();
@@ -748,7 +755,7 @@ describe('Pruebas unitarias de la capa de lógica', () => {
   // Entra con Google con la identidad dada; devuelve la sesión y el usuario tal como lo ve la API
   async function entrarConGoogle(email, { googleId = `g-${email}`, emailVerificado = true } = {}) {
     logica.configurarGoogle(crearGoogleFalso({ googleId, email, emailVerificado }));
-    const sesion = await logica.entrarConGoogle('codigo-valido');
+    const sesion = await logica.entrarConGoogle('codigo-valido', 'profesional');
     return { ...sesion, actual: await logica.comprobarSesion(sesion.token) };
   }
 
@@ -760,7 +767,7 @@ describe('Pruebas unitarias de la capa de lógica', () => {
     expect(correo.enviados).toHaveLength(0);
     // No tiene contraseña utilizable: con contraseña no se entra
     await expect(logica.iniciarSesion('nuevo@gmail.com', '')).rejects.toThrow('Credenciales incorrectas');
-    await expect(logica.registrarUsuario('nuevo@gmail.com', '123456')).rejects.toThrow('El usuario ya existe');
+    await expect(logica.registrarUsuario('nuevo@gmail.com', '123456', 'profesional')).rejects.toThrow('El usuario ya existe');
   });
 
   test('66. RF-04: Una cuenta con contraseña se vincula a Google y conserva los dos accesos', async () => {
@@ -772,7 +779,7 @@ describe('Pruebas unitarias de la capa de lógica', () => {
   });
 
   test('67. RF-04: Una cuenta pendiente queda activa al entrar con Google y su enlace deja de servir', async () => {
-    await logica.registrarUsuario('pendiente@gmail.com', '123456');
+    await logica.registrarUsuario('pendiente@gmail.com', '123456', 'profesional');
     const enlace = correo.ultimoToken();
     const { usuario } = await entrarConGoogle('pendiente@gmail.com');
     expect((await logica.usuarioActivo(usuario.id)).estado).toBe('activo');
@@ -799,15 +806,15 @@ describe('Pruebas unitarias de la capa de lógica', () => {
   });
 
   test('70. RF-04 Error: Correo no verificado, código no válido o Google sin configurar', async () => {
-    await expect(logica.entrarConGoogle('codigo-valido')).rejects.toThrow('no está disponible');
-    expect(() => logica.urlAccesoGoogle('x')).toThrow('no está disponible');
+    await expect(logica.entrarConGoogle('codigo-valido', 'profesional')).rejects.toThrow('no está disponible');
+    expect(() => logica.urlAccesoGoogle('x', 'profesional')).toThrow('no está disponible');
 
     await expect(entrarConGoogle('raro@gmail.com', { emailVerificado: false }))
       .rejects.toThrow('no tiene el correo verificado');
-    await expect(logica.entrarConGoogle('codigo-inventado')).rejects.toThrow('No se pudo completar el acceso con Google');
-    await expect(logica.entrarConGoogle('')).rejects.toThrow('no ha devuelto el código');
+    await expect(logica.entrarConGoogle('codigo-inventado', 'profesional')).rejects.toThrow('No se pudo completar el acceso con Google');
+    await expect(logica.entrarConGoogle('', 'profesional')).rejects.toThrow('no ha devuelto el código');
     expect(await logica.listarUsuarios()).toHaveLength(0);
-    expect(logica.urlAccesoGoogle('abc')).toContain('state=abc');
+    expect(logica.urlAccesoGoogle('abc', 'profesional')).toContain('state=abc');
   });
 
   // --- Retroalimentación del Sprint 2 (D-35) ---
@@ -840,11 +847,11 @@ describe('Pruebas unitarias de la capa de lógica', () => {
   });
 
   test('73. Error: El registro rechaza un email sin formato o una contraseña vacía, sin crear la cuenta', async () => {
-    await expect(logica.registrarUsuario('no-es-un-correo', '123456')).rejects.toThrow('El email no tiene un formato válido');
-    await expect(logica.registrarUsuario(undefined, '123456')).rejects.toThrow('El email no tiene un formato válido');
-    await expect(logica.registrarUsuario('vacia@example.com', '')).rejects.toThrow('La contraseña es obligatoria');
-    await expect(logica.registrarUsuario('vacia@example.com', undefined)).rejects.toThrow('La contraseña es obligatoria');
-    await expect(logica.registrarUsuario('vacia@example.com', 123456)).rejects.toThrow('La contraseña es obligatoria');
+    await expect(logica.registrarUsuario('no-es-un-correo', '123456', 'profesional')).rejects.toThrow('El email no tiene un formato válido');
+    await expect(logica.registrarUsuario(undefined, '123456', 'profesional')).rejects.toThrow('El email no tiene un formato válido');
+    await expect(logica.registrarUsuario('vacia@example.com', '', 'profesional')).rejects.toThrow('La contraseña es obligatoria');
+    await expect(logica.registrarUsuario('vacia@example.com', undefined, 'profesional')).rejects.toThrow('La contraseña es obligatoria');
+    await expect(logica.registrarUsuario('vacia@example.com', 123456, 'profesional')).rejects.toThrow('La contraseña es obligatoria');
 
     expect(await datos.buscarPorEmail('no-es-un-correo')).toBeNull();
     expect(await datos.buscarPorEmail('vacia@example.com')).toBeNull();
@@ -858,13 +865,13 @@ describe('Pruebas unitarias de la capa de lógica', () => {
   });
 
   test('75. #33: El email no distingue mayúsculas ni espacios: una sola cuenta y se entra escribiéndolo como sea', async () => {
-    const alta = await logica.registrarUsuario('  Ana@Example.COM ', '123456');
+    const alta = await logica.registrarUsuario('  Ana@Example.COM ', '123456', 'profesional');
     expect(alta.email).toBe('ana@example.com');
     expect(correo.enviados[0].email).toBe('ana@example.com');
     await logica.confirmarCuenta(correo.ultimoToken());
 
-    await expect(logica.registrarUsuario('ana@example.com', 'otra123')).rejects.toThrow('El usuario ya existe');
-    await expect(logica.registrarUsuario('ANA@EXAMPLE.COM', 'otra123')).rejects.toThrow('El usuario ya existe');
+    await expect(logica.registrarUsuario('ana@example.com', 'otra123', 'profesional')).rejects.toThrow('El usuario ya existe');
+    await expect(logica.registrarUsuario('ANA@EXAMPLE.COM', 'otra123', 'profesional')).rejects.toThrow('El usuario ya existe');
 
     for (const escrito of ['ana@example.com', 'ANA@example.com', ' Ana@Example.com ']) {
       const { token } = await logica.iniciarSesion(escrito, '123456');
@@ -875,7 +882,7 @@ describe('Pruebas unitarias de la capa de lógica', () => {
   test('76. #33: Una cuenta antigua guardada con mayúsculas se sigue encontrando y no se puede duplicar', async () => {
     await datos.guardar({ email: 'Luis@Example.com', password: 'x', rol: 'profesional', estado: 'activo' });
     expect((await datos.buscarPorEmail('luis@example.com')).email).toBe('Luis@Example.com');
-    await expect(logica.registrarUsuario('luis@example.com', '123456')).rejects.toThrow('El usuario ya existe');
+    await expect(logica.registrarUsuario('luis@example.com', '123456', 'profesional')).rejects.toThrow('El usuario ya existe');
   });
 
   test('77. #33: Con Google, un correo con mayúsculas se vincula a la cuenta que ya existe y no crea otra', async () => {
