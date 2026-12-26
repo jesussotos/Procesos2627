@@ -38,7 +38,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 |---|---|---|---|---|---|---|---|---|---|
 | 3.1 | Cuentas de cliente y selector de tipo | agentes | 5 | 2026-12-20 | 2026-12-26 | 2026-12-26 | | 1 | |
 | 3.1.1 | Reactivar una cuenta solo si no ha cambiado | agentes | 2 | 2026-12-26 | 2026-12-26 | 2026-12-26 | | 3 | |
-| 3.1.2 | Deshacer y activar cuentas solo si no han cambiado | agentes | 2 | 2026-12-26 | 2026-12-26 | | | 0 | |
+| 3.1.2 | Deshacer y activar cuentas solo si no han cambiado | agentes | 2 | 2026-12-26 | 2026-12-26 | 2026-12-26 | | 1 | |
 | 3.2 | Perfil del cliente | agentes | 3 | 2026-12-20 | 2026-12-26 | 2026-12-26 | | 1 | |
 | 3.3 | Límite de registros por conexión | agentes | 2 | 2026-12-20 | | | | 0 | |
 | 3.4 | Pedir un servicio | agentes | 5 | 2026-12-20 | | | | 0 | |
@@ -183,15 +183,15 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 Añadida por Jesús el 2026-12-26. Se hace justo después de la 3.2.
 - **Sensible:** sí
 - **Bucle:** completo
-- **Estado:** en curso
+- **Estado:** aprobada (commit de partida `8104426`)
 
 Criterios de aceptación (aprobados por Jesús el 2026-12-26):
-- [ ] Si falla el correo al volver a registrar una cuenta eliminada, solo vuelve a eliminada si nadie la ha cambiado mientras tanto. Si su dueño ha entrado con Google, se queda activa como la dejó él.
-- [ ] Si falla el correo en un alta nueva, la cuenta solo se borra si nadie la ha cambiado mientras tanto.
-- [ ] Si una cuenta se elimina mientras alguien entra en ella con Google, sigue eliminada y la entrada responde «No se pudo completar el acceso con Google. Inténtalo de nuevo». Al reintentarlo, empieza de cero (D-17).
-- [ ] Un enlace de confirmación solo activa la cuenta si sigue pendiente y con ese mismo enlace. Si no, responde «El enlace de confirmación no es válido o ya se ha usado».
-- [ ] Sin cambios simultáneos, todo funciona como hasta ahora.
-- [ ] Las pruebas reproducen los casos forzando el orden de las operaciones.
+- [x] Si falla el correo al volver a registrar una cuenta eliminada, solo vuelve a eliminada si nadie la ha cambiado mientras tanto. Si su dueño ha entrado con Google, se queda activa como la dejó él.
+- [x] Si falla el correo en un alta nueva, la cuenta solo se borra si nadie la ha cambiado mientras tanto.
+- [x] Si una cuenta se elimina mientras alguien entra en ella con Google, sigue eliminada y la entrada responde «No se pudo completar el acceso con Google. Inténtalo de nuevo». Al reintentarlo, empieza de cero (D-17).
+- [x] Un enlace de confirmación solo activa la cuenta si sigue pendiente y con ese mismo enlace. Si no, responde «El enlace de confirmación no es válido o ya se ha usado».
+- [x] Sin cambios simultáneos, todo funciona como hasta ahora.
+- [x] Las pruebas reproducen los casos forzando el orden de las operaciones.
 
 **Interfaz (aprobada por Jesús el 2026-12-26)**, sin cambios en rutas ni en la base de datos. Cada función decide en una sola escritura y devuelve `true` o `false`:
 - `datos.volverAEliminado(id, tokenEsperado)`, nueva, para deshacer una reactivación. `marcarEliminado` queda para eliminar una cuenta a petición.
@@ -201,6 +201,11 @@ Criterios de aceptación (aprobados por Jesús el 2026-12-26):
 - Pruebas antiguas que cambian lo que comprueban: V3 de `test/acceso-google.test.js` y el caso «En estado eliminado» de `test/cuentas-cliente.test.js`, que hoy exigen que `vincularGoogle` active una cuenta eliminada. Pasan a exigir `false` y la fila sin cambios.
 
 Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+- Vuelta 1: aprobada por el revisor (Opus), sin fallos graves. Alteró el código de 22 formas y las pruebas detectaron 21; la otra no cambia nada hoy. En 60 rondas de registro y Google a la vez no encontró ningún orden que pise la cuenta de otro. No se ha probado contra Turso.
+- Menor (revisor, código): si la cuenta se elimina justo después de vincularla con Google, se entrega un token, pero la sesión lo rechaza. No da acceso.
+- Menor (revisor, pruebas): `test.each(['pendiente'])` de `test/cuentas-cliente.test.js` tiene un solo caso; `ESCRITURAS` de `test/acceso-google.test.js` no incluye `volverAEliminado`.
+- Menor (revisor, documentación): D-34 decía que toda cuenta no activa cambia de contraseña; corregido por el orquestador.
+- Deuda anterior (revisor, reproducida), **para la revisión de seguridad del hito**: si la base falla al deshacer un registro, el usuario ve el texto interno de la base y el fallo del correo no queda en el log; si un alta coincide con otra del mismo correo, el usuario ve `SQLITE_CONSTRAINT: UNIQUE...`; si la base falla entre `reactivar` y `vincularGoogle`, la cuenta queda pendiente sin enlace y solo se puede recuperar entrando otra vez con Google.
 
 ## Tarea 3.2: perfil del cliente
 - **Sensible:** no
@@ -248,6 +253,14 @@ Criterios de aceptación:
 - [ ] Si hace falta una dependencia nueva, el orquestador lo pregunta antes (regla de `CLAUDE.md`).
 
 Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+
+### Notas para la tarea 3.3
+- La interfaz está **sin proponer ni aprobar**. Hay que enseñársela a Jesús antes de lanzar al tester.
+- `POST /api/usuarios/registro`, en `api.js`, responde siempre 400 ante un error y no usa `error.status`: hay que tenerlo en cuenta para devolver el 429.
+- `api.js` no configura `trust proxy`, así que hoy `req.ip` en Cloud Run es la del proxy.
+- `test/api-cuentas.test.js` y `test/api-cliente.test.js` registran muchas cuentas por HTTP desde la misma IP. Con el límite de 5 por hora fallarían: la interfaz debe prever cómo se reinicia o se configura en las pruebas.
+- Un contador en memoria es propio de cada instancia de Cloud Run y se pierde al reiniciarla. Hay que decidir si basta o se guarda en la base.
+- El criterio solo habla del registro. Una cuenta nueva también se puede crear con Google: conviene preguntar a Jesús si cuenta.
 
 ## Tarea 3.4: pedir un servicio
 - **Sensible:** sí
