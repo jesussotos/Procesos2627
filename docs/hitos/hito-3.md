@@ -41,7 +41,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 | 3.1.2 | Deshacer y activar cuentas solo si no han cambiado | agentes | 2 | 2026-12-26 | 2026-12-26 | 2026-12-26 | | 1 | |
 | 3.2 | Perfil del cliente | agentes | 3 | 2026-12-20 | 2026-12-26 | 2026-12-26 | | 1 | |
 | 3.3 | Límite de registros por conexión | agentes | 2 | 2026-12-20 | 2026-12-26 | 2026-12-26 | | 1 | |
-| 3.4 | Pedir un servicio | agentes | 5 | 2026-12-20 | 2026-12-26 | | | 0 | |
+| 3.4 | Pedir un servicio | agentes | 5 | 2026-12-20 | 2026-12-26 | 2026-12-26 | | 2 | |
 | 3.5 | Presupuesto, aceptación y rechazos | agentes | 5 | 2026-12-20 | | | | 0 | |
 | 3.6 | Confirmar, cambiar fechas, cancelar y terminar | agentes | 5 | 2026-12-20 | | | | 0 | |
 | 3.7 | Listados y detalle de solicitudes | agentes | 3 | 2026-12-20 | | | | 0 | |
@@ -281,21 +281,28 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 ## Tarea 3.4: pedir un servicio
 - **Sensible:** sí
 - **Bucle:** completo
-- **Estado:** en curso
+- **Estado:** aprobada (commit de partida `7514c43`)
 
 Criterios de aceptación:
-- [ ] En la ficha, cada servicio tiene un botón «Solicitar».
-- [ ] Un visitante sin sesión que pulsa «Solicitar» va al registro o al inicio de sesión de cliente. Profesionales y administrador no ven el botón.
-- [ ] El formulario pide una **descripción** obligatoria (hasta 1000 caracteres), una **dirección** obligatoria en texto libre (hasta 150 caracteres) y **hasta 3 fotos** opcionales.
-- [ ] Las fotos siguen las mismas reglas de formato y tamaño que las fotos de los profesionales. Solo las ven el cliente y el profesional de esa solicitud.
-- [ ] La ciudad del trabajo es la del perfil del cliente. Si el profesional no tiene esa ciudad en su zona de actuación, se muestra un aviso antes de enviar, pero se permite.
-- [ ] Un cliente con el perfil incompleto no puede enviar la solicitud (tarea 3.2).
-- [ ] Un cliente puede tener tantas solicitudes abiertas como quiera, pero solo puede **crear 5 al día**, contadas por día natural con la hora de España (aclarado por Jesús el 2026-12-26). La sexta se rechaza con un mensaje que lo explique.
-- [ ] La solicitud queda en estado Pendiente y guarda una copia de los datos del servicio en ese momento: título, tipo de precio, importe, unidad e IVA.
-- [ ] Solo se puede pedir un servicio que existe y es de un profesional publicado.
-- [ ] El profesional recibe un correo con la nueva solicitud.
+- [x] En la ficha, cada servicio tiene un botón «Solicitar».
+- [x] Un visitante sin sesión que pulsa «Solicitar» va al registro o al inicio de sesión de cliente. Profesionales y administrador no ven el botón.
+- [x] El formulario pide una **descripción** obligatoria (hasta 1000 caracteres), una **dirección** obligatoria en texto libre (hasta 150 caracteres) y **hasta 3 fotos** opcionales.
+- [x] Las fotos siguen las mismas reglas de formato y tamaño que las fotos de los profesionales. Solo las ven el cliente y el profesional de esa solicitud.
+- [x] La ciudad del trabajo es la del perfil del cliente. Si el profesional no tiene esa ciudad en su zona de actuación, se muestra un aviso antes de enviar, pero se permite.
+- [x] Un cliente con el perfil incompleto no puede enviar la solicitud (tarea 3.2).
+- [x] Un cliente puede tener tantas solicitudes abiertas como quiera, pero solo puede **crear 5 al día**, contadas por día natural con la hora de España (aclarado por Jesús el 2026-12-26). La sexta se rechaza con un mensaje que lo explique.
+- [x] La solicitud queda en estado Pendiente y guarda una copia de los datos del servicio en ese momento: título, tipo de precio, importe, unidad e IVA.
+- [x] Solo se puede pedir un servicio que existe y es de un profesional publicado.
+- [x] El profesional recibe un correo con la nueva solicitud.
 
 Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+- Vuelta 1: devuelta por el revisor (Opus) por las pruebas. El código cumplía, pero ninguna prueba fallaba si se quitaba la exigencia de sector activo o de perfil publicado. El tester añadió 13 casos.
+- Vuelta 2: aprobada por el revisor (Opus), sin fallos graves. Alteró el código en una copia y las pruebas detectaron todos los cambios del servidor.
+- Menor (revisor, pruebas): del cliente solo se buscan textos en el código. No detectan que se quite el filtro de rol del botón ni el aviso de zona: van en la lista de comprobaciones a mano.
+- Menor (revisor, código): quien se registra con correo y abre la confirmación en otra pestaña acaba en su panel y no en el servicio. En `ficha.js`, un fallo al pintar los botones saldría como «Profesional no disponible». La condición de servicio disponible está escrita dos veces en `datos.js`.
+- Sin comprobar: `changes()` dentro de un `batch` en Turso real. Va en la lista de comprobaciones de la web publicada.
+- Para la 3.8 (revisor): una cuenta eliminada y reactivada conserva hoy sus solicitudes y las fotos.
+- Deuda anterior (revisor), **para la revisión de seguridad del hito**: varias rutas antiguas de `api.js` muestran el mensaje interno en los errores 500.
 
 ### Interfaz aprobada por Jesús (2026-12-26)
 **Pantallas**
@@ -319,6 +326,13 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 - El límite de 5 al día se comprueba en la misma operación que guarda la solicitud.
 
 **Correo:** `enviarNuevaSolicitud(email, { servicio, ciudad })`, al correo de acceso del profesional: título del servicio, ciudad y enlace a su panel, sin teléfono ni dirección del cliente. El texto del usuario se escapa en el HTML. Si falla, la solicitud se guarda y el fallo queda en el log.
+
+### Notas para la tarea 3.5
+- La interfaz está **sin proponer ni aprobar**. Hay 745 pruebas y pasan todas.
+- `datos.crearSolicitud` enseña a guardar un cambio y su historial todo o nada: un `batch` en el que cada sentencia exige `changes() = 1`.
+- `responderError` (`api.js`) da los errores previstos con su código y un 500 genérico para los demás. En `correo.js`, `enviar` y `escaparHtml` sirven para los correos nuevos.
+- El precio por unidad sale de la copia de la solicitud, no del servicio.
+- La pantalla de una solicitud no existe todavía.
 
 ## Tarea 3.5: presupuesto, aceptación y rechazos
 - **Sensible:** no
@@ -421,11 +435,15 @@ Lista para Jesús, al final del hito. Reúne todo lo que las pruebas automática
 - [ ] Eliminar la cuenta de cliente: pide confirmación y vuelve a la pantalla de acceso. Al registrarse otra vez con el mismo correo, el perfil está vacío.
 - [ ] «Mi perfil» del profesional: añadir y quitar ciudades, y cambiar los prefijos de teléfono y WhatsApp. Debe funcionar igual que antes, porque ahora comparte ese código.
 
-**Pedir un servicio (3.4, provisional)**
-- [ ] «Solicitar» se ve en la ficha sin sesión y como cliente, pero no como profesional ni como administrador. Sin sesión lleva al acceso.
-- [ ] Enviar una solicitud con 3 fotos y otra sin fotos: el profesional recibe el correo.
-- [ ] Con el perfil incompleto no deja enviarla. Si el profesional no trabaja en la ciudad del cliente, avisa pero lo permite.
+**Pedir un servicio (3.4)**
+- [ ] «Solicitar» se ve en cada servicio de la ficha sin sesión y como cliente, pero no como profesional ni como administrador, ni siquiera un instante.
+- [ ] Sin sesión, «Solicitar» lleva al acceso. Al entrar como cliente, con correo y con Google, vuelves al formulario de ese servicio. Al entrar como profesional, vas a tu panel.
+- [ ] Después, cerrar la sesión y volver a entrar por «Acceder»: va al panel, no al servicio de antes.
+- [ ] El formulario muestra el servicio y su precio. Añadir 3 fotos, quitar una y enviarla: sale «Solicitud enviada» y el profesional recibe el correo. Otra sin fotos también se envía.
+- [ ] Con el perfil incompleto, dice qué falta y no deja enviar.
+- [ ] Con un profesional que no trabaja en tu ciudad, sale el aviso pero deja enviar.
 - [ ] La sexta solicitud del día se rechaza y se explica el motivo.
+- [ ] «Mi perfil» del profesional: subir y quitar el logo y las fotos de trabajos. Debe funcionar igual que antes, porque ahora comparte ese código.
 
 **Presupuestos, fechas y listados (3.5, 3.6 y 3.7, provisional)**
 - [ ] Llevar hasta Terminada una solicitud de cada tipo de precio, y comprobar los importes u horquillas en los dos lados.
@@ -448,7 +466,7 @@ Lista para Jesús, al final del hito. Reúne todo lo que las pruebas automática
 ### En la web publicada, después de integrar
 - [ ] Las cuentas y las fichas que ya existían siguen funcionando tras el cambio de la base.
 - [ ] Hacer 6 registros seguidos desde tu wifi: el sexto falla. Hacer después uno desde el móvil con datos: funciona. Si también falla, todos los visitantes comparten el límite y hay que revisar cómo se obtiene la IP (D-38).
-- [ ] Repetir un registro con correo, una entrada con Google y una solicitud completa.
+- [ ] Repetir un registro con correo, una entrada con Google y una solicitud completa, con fotos: que se guarden bien en Turso.
 
 ### Pendiente de Jesús, aparte de probar
 - [ ] `README.md`, líneas 16 y 44: aún no hablan de los clientes y el orquestador no puede editarlo.
