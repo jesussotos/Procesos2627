@@ -36,7 +36,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 
 | ID | Tarea | Responsable | Puntos | Creada | Inicio | Aprobada | Integrada | Vueltas | PR |
 |---|---|---|---|---|---|---|---|---|---|
-| 3.1 | Cuentas de cliente y selector de tipo | agentes | 5 | 2026-12-20 | 2026-12-26 | | | 0 | |
+| 3.1 | Cuentas de cliente y selector de tipo | agentes | 5 | 2026-12-20 | 2026-12-26 | 2026-12-26 | | 1 | |
 | 3.2 | Perfil del cliente | agentes | 3 | 2026-12-20 | | | | 0 | |
 | 3.3 | Límite de registros por conexión | agentes | 2 | 2026-12-20 | | | | 0 | |
 | 3.4 | Pedir un servicio | agentes | 5 | 2026-12-20 | | | | 0 | |
@@ -78,7 +78,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 ## Tarea 3.1: cuentas de cliente y selector de tipo
 - **Sensible:** sí
 - **Bucle:** completo
-- **Estado:** en curso
+- **Estado:** aprobada (commit de partida `bc4d841`)
 
 **Interfaz (aprobada por Jesús el 2026-12-26):**
 - Base de datos: sin tablas ni columnas nuevas. `usuarios.rol` ya es texto sin restricción y admite `cliente`.
@@ -97,19 +97,53 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 - Pruebas antiguas (aprobado por Jesús): las llamadas a las funciones que cambian pasan el rol y los administradores de prueba se crean con `datos.guardar`. No cambia lo que comprueban.
 
 Criterios de aceptación:
-- [ ] Existe un tercer rol, `cliente`, además de `profesional` y `admin`.
-- [ ] El formulario de registro tiene un selector «Soy cliente / Soy profesional», obligatorio. La cuenta se crea con el rol elegido.
-- [ ] El registro de cliente sigue el mismo proceso que el de profesional: cuenta pendiente, correo de confirmación de 24 horas, renovación del enlace caducado (D-36) y reactivación de cuentas eliminadas (D-17).
-- [ ] El botón de Google también exige el selector. Una cuenta nueva creada con Google se crea con el rol elegido.
-- [ ] Si alguien entra con Google con un correo que ya es de otro tipo, se rechaza con el mensaje «Este correo ya está registrado como profesional» (o «como cliente») y no se cambia nada de la cuenta.
-- [ ] El inicio de sesión con correo y contraseña no tiene selector: cada cuenta entra con su tipo.
-- [ ] Un correo solo puede tener un tipo de cuenta.
-- [ ] Al registro no se le puede pedir el rol `admin` ni ningún otro que no sea `cliente` o `profesional`, tampoco llamando a la API directamente.
-- [ ] Un cliente no puede usar las funciones de profesional (perfil profesional, servicios, imágenes) ni las de administrador. Las rutas responden 403.
-- [ ] Tras iniciar sesión, cada tipo llega a su pantalla: el profesional a su panel, como hoy, y el cliente a su perfil de cliente (tarea 3.2).
-- [ ] Los profesionales existentes siguen funcionando igual.
+- [x] Existe un tercer rol, `cliente`, además de `profesional` y `admin`.
+- [x] El formulario de registro tiene un selector «Soy cliente / Soy profesional», obligatorio. La cuenta se crea con el rol elegido.
+- [x] El registro de cliente sigue el mismo proceso que el de profesional: cuenta pendiente, correo de confirmación de 24 horas, renovación del enlace caducado (D-36) y reactivación de cuentas eliminadas (D-17).
+- [x] El botón de Google también exige el selector. Una cuenta nueva creada con Google se crea con el rol elegido.
+- [x] Si alguien entra con Google con un correo que ya es de otro tipo, se rechaza con el mensaje «Este correo ya está registrado como profesional» (o «como cliente») y no se cambia nada de la cuenta.
+- [x] El inicio de sesión con correo y contraseña no tiene selector: cada cuenta entra con su tipo.
+- [x] Un correo solo puede tener un tipo de cuenta.
+- [x] Al registro no se le puede pedir el rol `admin` ni ningún otro que no sea `cliente` o `profesional`, tampoco llamando a la API directamente.
+- [x] Un cliente no puede usar las funciones de profesional (perfil profesional, servicios, imágenes) ni las de administrador. Las rutas responden 403.
+- [x] Tras iniciar sesión, cada tipo llega a su pantalla: el profesional a su panel, como hoy, y el cliente a su perfil de cliente (tarea 3.2).
+- [x] Los profesionales existentes siguen funcionando igual.
 
 Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+- Vuelta 1: aprobada por el revisor (Opus), sin fallos graves. La parte del navegador la comprobó leyendo el código: falta la prueba a mano de Jesús.
+- Menor (revisor, código): `guardar` y `reactivar` de `datos.js` siguen con `usuario.rol || 'profesional'`, que taparía un olvido futuro. El comentario de `eliminarUsuario` en `logica.js` solo habla del profesional.
+- Menor (revisor, pruebas): la prueba 4 de `test/logica.test.js` se llama «Debe registrar un usuario con rol admin», pero ya lo guarda directamente. Ninguna prueba comprueba que `acceso.js` envíe el rol ni que el botón de Google se pare sin elección.
+- Menor (revisor, documentación): RN-09 y D-29 solo hablaban del profesional; corregidos por el orquestador. Quedan `README.md`, líneas 16 y 44, que el orquestador no puede editar.
+- Menor (programador): el subtítulo de `admin.html` dice «Cuentas de los profesionales», aunque la lista ya incluye clientes. Abrir «Continuar con Google» en una pestaña nueva no lleva el tipo y vuelve con el aviso.
+- Deuda anterior que ahora pesa más (revisor, reproducido): `datos.reactivar` escribe sin comprobar el estado. Si un registro lee una cuenta pendiente caducada y su dueño entra con Google antes de que escriba, la cuenta activa vuelve a pendiente y **cambia de tipo**, en contra de D-37. No da acceso al atacante y el dueño la recupera entrando otra vez con Google. Arreglo propuesto: condicionar el `UPDATE` al estado y al enlace leídos, como `restaurarSiNoCambio`. **Pendiente de que Jesús decida**, mejor antes de la revisión de seguridad.
+- Deuda anterior (revisor): el registro responde 400 con `error.message` ante cualquier error, también los internos.
+
+### Notas para la tarea 3.2
+
+**Punto de partida**
+- Rama `hito-3`, sin subir. `npm test`: 316 pruebas, todas pasan.
+- No hay tablas ni campos para los datos del cliente. La 3.1 solo usa `usuarios.rol = 'cliente'`. La interfaz de la 3.2 está **sin proponer ni aprobar**: rutas, tabla, longitud máxima del nombre y mensajes. Hay que enseñársela a Jesús antes de lanzar al tester.
+
+**Lo que ya existe**
+- `cliente/cliente.html` y `cliente/cliente.js`: barra con el correo, «Cerrar sesión», `#mensaje` y un panel con un texto provisional, que es donde va el formulario. Sin sesión van a `/acceso.html` y con otro rol, a su panel.
+- `GET /api/usuarios/me` devuelve `{ usuario: { id, email, rol } }`, con el rol leído de la base.
+- `/api/perfil...` es solo del profesional: responde 403 a un cliente (`exigirProfesional` en `logica.js`) y hay pruebas que lo exigen. El perfil del cliente necesita rutas propias.
+- `DELETE /api/usuarios/me` ya sirve para un cliente, porque `eliminarUsuario` no distingue el tipo. Falta el botón, con `Interfaz.confirmar` y la vuelta a `/acceso.html?cuenta=eliminada`, como en `perfil.js`. `cliente.html` aún no carga `interfaz.js`.
+
+**Qué se puede reutilizar**
+- Servidor: `textoLimpio` (textos y longitud), `telefonoValido` (admite vacío, así que la obligatoriedad se comprueba aparte), `idValido` y `datos.buscarCiudadPorId`, todos ya en uso en `guardarPerfil`.
+- Cliente: `perfil.js` tiene el autocompletado de ciudades (`GET /api/ciudades?q=`) y el prefijo del teléfono, pero dentro de su propio `DOMContentLoaded`. Para no copiarlos hay que sacarlos a un archivo compartido.
+- Pruebas: `test/api-cuentas.test.js` enseña a probar rutas por HTTP sin `.env`, sin abrir el puerto y sin dependencias nuevas.
+
+**Cuidado con**
+- Si se crea una tabla con los datos del cliente, hay que vaciarla al reactivar una cuenta eliminada, en `registrarUsuario` **y** en `entrarConGoogle`, donde hoy se llama a `borrarPerfilDeUsuario` y `borrarImagenesDeUsuario` (D-17). Una cuenta puede volver con otro tipo. También hay que añadirla a `datos.limpiar()`, antes de `usuarios`.
+- El cambio de esquema tiene que funcionar sobre una base con datos (`CREATE TABLE IF NOT EXISTS`).
+- Las solicitudes no existen hasta la 3.4. En la 3.2, «no puede enviar solicitudes» se queda en que el servidor diga si el perfil está completo y qué falta; la 3.4 lo usará para bloquear el envío.
+- `test/cliente-tipo.test.js` exige que `acceso.js` use `rutaPanel` y no escriba rutas de panel, y que `cliente.html` conserve «Cerrar sesión».
+
+**Pendiente de Jesús**
+- Decidir qué se hace con `datos.reactivar`.
+- Probar a mano en local: registro de cada tipo con correo; Google sin elegir tipo, con cada tipo y con un correo ya activo del otro tipo; abrir el panel de otro tipo; y la barra del buscador con sesión de cliente.
 
 ## Tarea 3.2: perfil del cliente
 - **Sensible:** no

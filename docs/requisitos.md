@@ -42,7 +42,7 @@ timestamp: 2026-11-06
 | ID | Regla | Estado | Evidencia |
 |---|---|---|---|
 | RN-08 | Un usuario eliminado no puede iniciar sesión ni aparece en el directorio; borrado lógico | hecho | Estado `eliminado`; `iniciarSesion` lo rechaza y `comprobarSesion` invalida sus tokens abiertos (pruebas 16 y 17). |
-| RN-09 | Un profesional solo se elimina a sí mismo; el admin elimina a cualquiera menos a sí mismo | hecho | `logica.eliminarUsuario` (pruebas 12 a 15). |
+| RN-09 | Un cliente o un profesional solo se elimina a sí mismo; el admin elimina a cualquiera menos a sí mismo | hecho | `logica.eliminarUsuario` (pruebas 12 a 15). |
 | RN-01 | Solo se publican los perfiles completos de usuarios activos | hecho | Condición `PERFIL_PUBLICADO` en `servidor/datos.js`, la misma para el buscador y la ficha (pruebas 56 a 58 y 64, D-28). |
 | RN-11 | Una cuenta eliminada puede volver a registrarse con el mismo correo | hecho | `registrarUsuario` reactiva la misma fila como `pendiente` (prueba 18). |
 | RN-04 | Solo se eligen sectores activos; desactivar oculta sin borrar | hecho | Desactivar oculta el sector de `GET /api/sectores` sin borrarlo (prueba 24). `guardarPerfil` rechaza añadir un sector desactivado; quien ya lo tenía puede conservarlo (pruebas 31 y 32). |

@@ -142,6 +142,7 @@ Las decisiones D-07 a D-13 del dominio del Sprint 2 están en la especificación
 
 - **Qué se decidió:** `/` es el buscador público; el inicio de sesión y el registro de profesionales pasan a `/acceso.html`, al que se llega con el botón «Acceso profesionales» de la barra (que muestra «Mi perfil» o «Administración» si ya hay sesión).
 - **Por qué:** Quien llega a la web es sobre todo el cliente que busca un profesional, y no tiene cuenta (D-11).
+- **Actualización (hito 3, D-37):** el cliente ya puede tener cuenta, aunque para buscar no la necesita. El botón se llama ahora «Acceder» y `/acceso.html` sirve para los dos tipos.
 - **Estado:** vigente.
 
 ## D-30: Criterios del filtro de precio y del orden
