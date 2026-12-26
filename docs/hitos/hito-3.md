@@ -158,7 +158,7 @@ Añadida por Jesús el 2026-12-26. Se hace antes de la 3.2. Su primer commit la 
 - `entrarConGoogle`: si devuelve `false`, no borra nada y sigue con `vincularGoogle`, que aplica D-37 al estado de ese momento.
 - El perfil y las imágenes se borran después de reactivar, y solo si se reactivó.
 - Sin cambios en las rutas ni en la base de datos.
-- Pruebas antiguas (aprobado por Jesús): las 3 llamadas directas a `datos.reactivar` pasan `anterior`. No cambia lo que comprueban.
+- Pruebas antiguas (aprobado por Jesús): las 3 llamadas directas a `datos.reactivar` pasan `anterior`. No cambia lo que comprueban. Resultaron ser 4: la de `pendienteDelAtacante`, en `test/acceso-google.test.js`, usaba un alias.
 
 **El problema:** `datos.reactivar` escribe sin comprobar si la cuenta ha cambiado desde que se leyó. Un registro que leyó una cuenta caducada o eliminada puede devolver a pendiente, y cambiar de tipo, una cuenta que su dueño acaba de activar con Google.
 
