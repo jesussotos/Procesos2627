@@ -17,12 +17,12 @@ Para gastar menos sin perder control donde un fallo sale caro, no todas las tare
 
 | Bucle | Tareas | Agentes |
 |---|---|---|
-| **Completo** | 3.1, 3.10, 3.4, 3.7 y 3.8 | tester → programador → revisor en Opus |
+| **Completo** | 3.1, 3.1.1, 3.4, 3.7 y 3.8 | tester → programador → revisor en Opus |
 | **Ligero** | 3.2, 3.3, 3.5 y 3.6 | tester → programador → revisor en Sonnet |
 
 **Seguridad entra una sola vez, al final del hito**, no en cada tarea:
 1. Cuando las 9 tareas estén aprobadas por el revisor, el orquestador lanza a seguridad sobre todos los cambios del hito, desde el commit en que empezó la rama `hito-3` (`git merge-base main hito-3`).
-2. Le pasa las reglas comunes y los criterios de las tareas 3.1, 3.10, 3.4, 3.7 y 3.8, que son las sensibles, aunque puede señalar cualquier tarea.
+2. Le pasa las reglas comunes y los criterios de las tareas 3.1, 3.1.1, 3.4, 3.7 y 3.8, que son las sensibles, aunque puede señalar cualquier tarea.
 3. Si devuelve fallos graves, el orquestador los corrige como una tarea más, **3.9**, con tester, programador y revisor en Opus. Después seguridad vuelve a revisar solo esos cambios. Máximo 3 vueltas, como el resto.
 4. El hito no está terminado hasta que seguridad lo aprueba.
 
@@ -37,7 +37,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 | ID | Tarea | Responsable | Puntos | Creada | Inicio | Aprobada | Integrada | Vueltas | PR |
 |---|---|---|---|---|---|---|---|---|---|
 | 3.1 | Cuentas de cliente y selector de tipo | agentes | 5 | 2026-12-20 | 2026-12-26 | 2026-12-26 | | 1 | |
-| 3.10 | Reactivar una cuenta solo si no ha cambiado | agentes | 2 | 2026-12-26 | | | | 0 | |
+| 3.1.1 | Reactivar una cuenta solo si no ha cambiado | agentes | 2 | 2026-12-26 | 2026-12-26 | | | 0 | |
 | 3.2 | Perfil del cliente | agentes | 3 | 2026-12-20 | | | | 0 | |
 | 3.3 | Límite de registros por conexión | agentes | 2 | 2026-12-20 | | | | 0 | |
 | 3.4 | Pedir un servicio | agentes | 5 | 2026-12-20 | | | | 0 | |
@@ -116,14 +116,14 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 - Menor (revisor, pruebas): la prueba 4 de `test/logica.test.js` se llama «Debe registrar un usuario con rol admin», pero ya lo guarda directamente. Ninguna prueba comprueba que `acceso.js` envíe el rol ni que el botón de Google se pare sin elección.
 - Menor (revisor, documentación): RN-09 y D-29 solo hablaban del profesional; corregidos por el orquestador. Quedan `README.md`, líneas 16 y 44, que el orquestador no puede editar.
 - Menor (programador): el subtítulo de `admin.html` dice «Cuentas de los profesionales», aunque la lista ya incluye clientes. Abrir «Continuar con Google» en una pestaña nueva no lleva el tipo y vuelve con el aviso.
-- Deuda anterior que ahora pesa más (revisor, reproducido): `datos.reactivar` escribe sin comprobar el estado. Si un registro lee una cuenta pendiente caducada y su dueño entra con Google antes de que escriba, la cuenta activa vuelve a pendiente y **cambia de tipo**, en contra de D-37. No da acceso al atacante y el dueño la recupera entrando otra vez con Google. Arreglo propuesto: condicionar el `UPDATE` al estado y al enlace leídos, como `restaurarSiNoCambio`. Jesús decidió el 2026-12-26 arreglarlo en la tarea 3.10.
+- Deuda anterior que ahora pesa más (revisor, reproducido): `datos.reactivar` escribe sin comprobar el estado. Si un registro lee una cuenta pendiente caducada y su dueño entra con Google antes de que escriba, la cuenta activa vuelve a pendiente y **cambia de tipo**, en contra de D-37. No da acceso al atacante y el dueño la recupera entrando otra vez con Google. Arreglo propuesto: condicionar el `UPDATE` al estado y al enlace leídos, como `restaurarSiNoCambio`. Jesús decidió el 2026-12-26 arreglarlo en la tarea 3.1.1.
 - Deuda anterior (revisor): el registro responde 400 con `error.message` ante cualquier error, también los internos.
 
 ### Notas para la tarea 3.2
 
 **Punto de partida**
 - Rama `hito-3`, sin subir. `npm test`: 316 pruebas, todas pasan.
-- No hay tablas ni campos para los datos del cliente. La 3.1 solo usa `usuarios.rol = 'cliente'`. La interfaz de la 3.2 está **sin proponer ni aprobar**: rutas, tabla, longitud máxima del nombre y mensajes. Hay que enseñársela a Jesús antes de lanzar al tester.
+- No hay tablas ni campos para los datos del cliente. La 3.1 solo usa `usuarios.rol = 'cliente'`. La interfaz de la 3.2 se aprobó el 2026-12-26 y está en su sección.
 
 **Lo que ya existe**
 - `cliente/cliente.html` y `cliente/cliente.js`: barra con el correo, «Cerrar sesión», `#mensaje` y un panel con un texto provisional, que es donde va el formulario. Sin sesión van a `/acceso.html` y con otro rol, a su panel.
@@ -143,14 +143,22 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 - `test/cliente-tipo.test.js` exige que `acceso.js` use `rutaPanel` y no escriba rutas de panel, y que `cliente.html` conserve «Cerrar sesión».
 
 **Pendiente de Jesús**
-- `datos.reactivar`: decidido el 2026-12-26, se arregla en la tarea 3.10, antes de la 3.2.
+- `datos.reactivar`: decidido el 2026-12-26, se arregla en la tarea 3.1.1, antes de la 3.2.
 - Probar a mano en local: registro de cada tipo con correo; Google sin elegir tipo, con cada tipo y con un correo ya activo del otro tipo; abrir el panel de otro tipo; y la barra del buscador con sesión de cliente.
 
-## Tarea 3.10: reactivar una cuenta solo si no ha cambiado
-Añadida por Jesús el 2026-12-26. Se hace antes de la 3.2. Lleva el 3.10 porque el 3.9 está reservado para los fallos de la revisión de seguridad.
+## Tarea 3.1.1: reactivar una cuenta solo si no ha cambiado
+Añadida por Jesús el 2026-12-26. Se hace antes de la 3.2. Su primer commit la llama 3.10; Jesús la renombró a 3.1.1.
 - **Sensible:** sí
 - **Bucle:** completo
-- **Estado:** pendiente (interfaz propuesta, sin aprobar)
+- **Estado:** en curso
+
+**Interfaz (aprobada por Jesús el 2026-12-26):**
+- `datos.reactivar(id, usuario, anterior)`: `anterior` es la fila leída (`estado` y `token_confirmacion`). En un solo `UPDATE`, escribe solo si la fila conserva ese estado y ese enlace. Devuelve `true` o `false`.
+- `registrarUsuario`: si devuelve `false`, responde «El usuario ya existe», sin enviar correo ni borrar nada.
+- `entrarConGoogle`: si devuelve `false`, no borra nada y sigue con `vincularGoogle`, que aplica D-37 al estado de ese momento.
+- El perfil y las imágenes se borran después de reactivar, y solo si se reactivó.
+- Sin cambios en las rutas ni en la base de datos.
+- Pruebas antiguas (aprobado por Jesús): las 3 llamadas directas a `datos.reactivar` pasan `anterior`. No cambia lo que comprueban.
 
 **El problema:** `datos.reactivar` escribe sin comprobar si la cuenta ha cambiado desde que se leyó. Un registro que leyó una cuenta caducada o eliminada puede devolver a pendiente, y cambiar de tipo, una cuenta que su dueño acaba de activar con Google.
 
@@ -167,6 +175,17 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 - **Sensible:** no
 - **Bucle:** ligero
 - **Estado:** pendiente
+
+**Interfaz (aprobada por Jesús el 2026-12-26):**
+- Base de datos: tabla nueva `clientes` (`usuario_id` clave primaria, `nombre`, `telefono`, `ciudad_id`, `actualizado`), con `CREATE TABLE IF NOT EXISTS`.
+- `GET /api/cliente`: `{ nombre, telefono, ciudad, completo, faltan }`. `ciudad` es `{ id, nombre, provincia }` o `null`; `nombre` y `telefono` son `''` si no hay; `faltan` es una lista con «el nombre», «el teléfono» y «la ciudad».
+- `PUT /api/cliente`, cuerpo `{ nombre, telefono, ciudadId }`: 200 con lo mismo que el GET. Errores 400: «El campo nombre es obligatorio», «El campo teléfono es obligatorio», «Elige una ciudad de la lista», nombre de más de 80 caracteres y los mensajes actuales del teléfono.
+- Las dos rutas: 401 sin sesión y 403 «Solo los clientes tienen este perfil» para profesionales y administrador.
+- Lógica: `obtenerCliente(usuario)` y `guardarCliente(usuario, entrada)`.
+- Pantalla: `cliente.html` con el formulario, el aviso de lo que falta para pedir servicios y «Eliminar mi cuenta» con `Interfaz.confirmar`.
+- `cliente/campos.js` (nuevo): autocompletado de ciudades y prefijo del teléfono, sacados de `perfil.js` y usados por los dos perfiles. «Mi perfil» del profesional no cambia.
+- Las solicitudes no existen aún: la 3.2 solo da `completo` y `faltan`; la 3.4 los usará para bloquear el envío.
+- Los datos de una cuenta eliminada se borran al reactivarla (D-17), con correo o con Google.
 
 Criterios de aceptación:
 - [ ] El cliente tiene una pantalla de perfil donde rellena y edita su **nombre**, **teléfono** y **ciudad**.
