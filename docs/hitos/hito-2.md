@@ -2,7 +2,7 @@
 
 | Creado | Inicio | Fin | Puntos |
 |---|---|---|---|
-| 2026-12-20 | 2026-12-23 | | 9 |
+| 2026-12-20 | 2026-12-23 | 2026-12-23 | 9 |
 
 **Objetivo:** dejar el cliente ordenado en capas antes de las ampliaciones, cerrar los issues pequeños que se ven en la web (#37 y #40) y los dos casos raros de cuentas que encontró seguridad en el hito 1.
 **Fuera de alcance:** funciones nuevas, límite de peticiones (va en el hito 3), pruebas automáticas de navegador, rendimiento de las fichas y las 18 vulnerabilidades moderadas de Jest.
@@ -34,9 +34,9 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 
 | ID | Tarea | Responsable | Puntos | Creada | Inicio | Aprobada | Integrada | Vueltas | PR |
 |---|---|---|---|---|---|---|---|---|---|
-| 2.1 | Todas las llamadas al servidor en la capa de comunicación (#31) | agentes | 5 | 2026-12-20 | 2026-12-23 | 2026-12-23 | | 2 | |
-| 2.2 | Precio «desde» con su unidad (#40) y web sin credenciales (#37) | agentes | 2 | 2026-12-20 | 2026-12-23 | 2026-12-23 | | 2 | |
-| 2.3 | Casos raros de cuentas y errata de arquitectura | agentes | 2 | 2026-12-20 | 2026-12-23 | 2026-12-23 | | 1 | |
+| 2.1 | Todas las llamadas al servidor en la capa de comunicación (#31) | agentes | 5 | 2026-12-20 | 2026-12-23 | 2026-12-23 | 2026-12-23 | 2 | #47 |
+| 2.2 | Precio «desde» con su unidad (#40) y web sin credenciales (#37) | agentes | 2 | 2026-12-20 | 2026-12-23 | 2026-12-23 | 2026-12-23 | 2 | #47 |
+| 2.3 | Casos raros de cuentas y errata de arquitectura | agentes | 2 | 2026-12-20 | 2026-12-23 | 2026-12-23 | 2026-12-23 | 1 | #47 |
 
 - **Puntos:** 1 = trivial, 2 = pequeña, 3 = media, 5 = grande, 8 = hay que dividirla. Se fijan antes de empezar y no se cambian después.
 - **Creada:** cuando se escribe. **Inicio:** al lanzar el primer agente. **Aprobada:** al terminar el bucle. **Integrada:** al entrar en `main`, que es la fecha en la que queda implementada.
