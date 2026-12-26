@@ -2,7 +2,7 @@
 
 | Creado | Inicio | Fin | Puntos |
 |---|---|---|---|
-| 2026-12-20 | | | 31 |
+| 2026-12-20 | 2026-12-26 | | 31 |
 
 **Objetivo:** que un cliente pueda registrarse, pedir un servicio desde la ficha de un profesional y seguirlo hasta que termine, y que el profesional pueda presupuestarlo, confirmarlo y cerrarlo.
 **Fuera de alcance:** valoraciones y reseñas (ampliación 2), pagos, chat o mensajería, que el administrador vea las solicitudes, caducidad de solicitudes y búsqueda por distancia.
@@ -36,7 +36,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 
 | ID | Tarea | Responsable | Puntos | Creada | Inicio | Aprobada | Integrada | Vueltas | PR |
 |---|---|---|---|---|---|---|---|---|---|
-| 3.1 | Cuentas de cliente y selector de tipo | agentes | 5 | 2026-12-20 | | | | 0 | |
+| 3.1 | Cuentas de cliente y selector de tipo | agentes | 5 | 2026-12-20 | 2026-12-26 | | | 0 | |
 | 3.2 | Perfil del cliente | agentes | 3 | 2026-12-20 | | | | 0 | |
 | 3.3 | Límite de registros por conexión | agentes | 2 | 2026-12-20 | | | | 0 | |
 | 3.4 | Pedir un servicio | agentes | 5 | 2026-12-20 | | | | 0 | |
@@ -78,7 +78,23 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 ## Tarea 3.1: cuentas de cliente y selector de tipo
 - **Sensible:** sí
 - **Bucle:** completo
-- **Estado:** pendiente
+- **Estado:** en curso
+
+**Interfaz (aprobada por Jesús el 2026-12-26):**
+- Base de datos: sin tablas ni columnas nuevas. `usuarios.rol` ya es texto sin restricción y admite `cliente`.
+- `POST /api/usuarios/registro`, cuerpo `{ email, password, rol }`: 201 `{ email, rol, estado }`. Si `rol` falta o no es exactamente `cliente` ni `profesional`: 400 «Elige si eres cliente o profesional».
+- `GET /api/oauth/google?rol=cliente|profesional`: redirige a Google. Si el rol no vale, redirige a `/acceso.html?google=error&motivo=...` con el mismo mensaje. El rol viaja dentro del `state` (`<aleatorio>.<rol>`), que se compara con la cookie.
+- `GET /api/oauth/google/retorno`: como antes, y si la cuenta es de otro tipo vuelve con `google=error` y «Este correo ya está registrado como profesional» (o «como cliente», o «como administrador»).
+- Rutas `/api/perfil...` (servicios e imágenes incluidos) y de administrador con sesión de cliente: 403.
+- Lógica: `registrarUsuario(email, password, rol)` sin rol por defecto; `urlAccesoGoogle(estado, rol)`; `entrarConGoogle(codigo, rol)`. Las tres validan el rol (400). El rechazo por tipo es un 409.
+- Datos: `vincularGoogle(id, googleId, passwordSiNoActiva, rol)`, en un solo `UPDATE`: si la cuenta está activa solo vincula si su rol es ese; si no lo está, pone ese rol. Devuelve `true` o `false`.
+- Cliente: `rutaPanel(rol)` en `publico.js` es el único sitio que decide el panel: `admin` → `/admin.html`, `cliente` → `/cliente.html`, `profesional` → `/dashboard.html`. `acceso.html` tiene un selector junto al botón de Google y otro en «Crear cuenta», sin nada marcado; el inicio de sesión con correo no lleva. El botón de la barra pasa a «Acceder». `cliente.html` y `cliente.js` nuevos: página mínima con el correo y «Cerrar sesión», que completa la 3.2. Quien abre el panel de otro tipo va al suyo.
+
+**Decisiones (D-37 en `docs/decisiones.md`):**
+- Jesús, 2026-12-26, opción A: el rechazo por tipo al entrar con Google se aplica solo a cuentas **activas**. Si la cuenta está sin confirmar, el dueño del correo entra con el tipo que elija. Así se lee el criterio «un correo que ya es de otro tipo».
+- Una cuenta eliminada, o pendiente con el enlace caducado, puede volver con otro tipo al registrarse, porque empieza de cero (D-17 y D-36).
+- El administrador no puede entrar con Google: su tipo no es ninguno de los dos.
+- Pruebas antiguas (aprobado por Jesús): las llamadas a las funciones que cambian pasan el rol y los administradores de prueba se crean con `datos.guardar`. No cambia lo que comprueban.
 
 Criterios de aceptación:
 - [ ] Existe un tercer rol, `cliente`, además de `profesional` y `admin`.

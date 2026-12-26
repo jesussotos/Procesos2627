@@ -210,4 +210,14 @@ Las decisiones D-07 a D-13 del dominio del Sprint 2 están en la especificación
 - **Consecuencia:** Una cuenta pendiente caducada no da acceso a nadie: quien vuelve a registrarse solo entra si confirma desde el buzón. Amplía D-17, que solo cubría las cuentas eliminadas.
 - **Estado:** vigente.
 
+## D-37: Rol cliente y tipo de cuenta elegido al registrarse
+
+- **Origen:** Hito 3, tarea 3.1. Amplía el apartado 8 de la especificación del Sprint 2, que dejaba fuera la cuenta del particular.
+- **Qué se decidió:** Existe un tercer rol, `cliente`. Quien crea una cuenta, con correo o con Google, elige «Soy cliente» o «Soy profesional», sin ninguna opción marcada de antemano. El servidor solo admite esos dos valores: `admin` no se puede pedir. Cada correo tiene un solo tipo de cuenta.
+- **Google:** el botón exige elegir el tipo, que viaja dentro del `state` de OAuth (D-34). Si el correo es de una cuenta **activa** de otro tipo, se rechaza y la cuenta no cambia. La comprobación va en el propio `UPDATE` que vincula la cuenta, para que un cambio simultáneo no mezcle tipos. El administrador no entra con Google.
+- **Cuentas sin confirmar:** si la cuenta está pendiente, el dueño del correo entra con Google con el tipo que elija, aunque se registrara con el otro. Nadie había confirmado esa cuenta y Google sí demuestra quién es el dueño. Rechazarlo permitiría que cualquiera registrase un correo ajeno con el otro tipo y bloqueara la entrada de su dueño. Lo decidió Jesús.
+- **Cambio de tipo:** una cuenta eliminada (D-17) o pendiente con el enlace caducado (D-36) puede volver con otro tipo, porque empieza de cero. Una cuenta activa no puede cambiar de tipo.
+- **Consecuencia:** cambia lo que decían D-17 y D-34 sobre que toda cuenta nueva es `profesional`.
+- **Estado:** vigente.
+
 Para cualquier motivo no citado aquí: **TODO(alumno): indicar la fuente concreta de la decisión.**
