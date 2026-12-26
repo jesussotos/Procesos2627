@@ -478,13 +478,17 @@ const logica = {
     };
 
     if (existe) {
+      // Si la cuenta ha cambiado desde que se leyó (su dueño ha entrado con Google o ha llegado
+      // otro registro), no se toca nada
+      if (!await datos.reactivar(existe.id, datosCuenta, existe)) {
+        throw new Error('El usuario ya existe');
+      }
       // D-17: la cuenta vuelve a empezar de cero, sin el perfil ni las imágenes de antes.
       // Una cuenta pendiente no tiene ni perfil ni imágenes, así que no hay nada que borrar
       if (!pendienteCaducada) {
         await datos.borrarPerfilDeUsuario(existe.id);
         await datos.borrarImagenesDeUsuario(existe.id);
       }
-      await datos.reactivar(existe.id, datosCuenta);
     } else {
       await datos.guardar(datosCuenta);
     }
@@ -624,15 +628,18 @@ const logica = {
     }
 
     if (usuario.estado === 'eliminado') {
-      await datos.borrarPerfilDeUsuario(usuario.id);
-      await datos.borrarImagenesDeUsuario(usuario.id);
-      await datos.reactivar(usuario.id, {
+      const reactivada = await datos.reactivar(usuario.id, {
         password: await passwordInutilizable(),
         rol,
         tokenConfirmacion: null,
         tokenExpira: null
-      });
-      console.log(`[google] Cuenta ${usuario.email} reactivada con Google`);
+      }, usuario);
+      // Si la cuenta ha cambiado desde que se leyó, no se borra nada y decide vincularGoogle
+      if (reactivada) {
+        await datos.borrarPerfilDeUsuario(usuario.id);
+        await datos.borrarImagenesDeUsuario(usuario.id);
+        console.log(`[google] Cuenta ${usuario.email} reactivada con Google`);
+      }
     }
     // Cuenta no activa: quien la registró no demostró ser dueño del correo, así que su
     // contraseña se anula. Es la propia escritura la que decide según el estado de la fila en ese
@@ -693,7 +700,7 @@ const logica = {
   },
 
   // RF-09: eliminar un usuario (borrado lógico, RN-08) aplicando RN-09:
-  // un profesional solo puede eliminarse a sí mismo; el administrador puede eliminar a cualquiera salvo a sí mismo.
+  // un profesional o un cliente solo puede eliminarse a sí mismo; el administrador puede eliminar a cualquiera salvo a sí mismo.
   eliminarUsuario: async (solicitante, idObjetivo) => {
     const esAdmin = solicitante.rol === 'admin';
     const esElMismo = solicitante.id === idObjetivo;

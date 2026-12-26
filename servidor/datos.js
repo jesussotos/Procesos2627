@@ -359,11 +359,14 @@ module.exports = {
 
   // Reactivación de una cuenta eliminada (RN-11): misma fila, datos nuevos y pendiente de confirmar.
   // También sirve para renovar una cuenta pendiente con el enlace caducado.
-  reactivar: async (id, usuario) => {
-    await consultar(
-      "UPDATE usuarios SET password = ?, rol = ?, estado = 'pendiente', token_confirmacion = ?, token_expira = ? WHERE id = ?",
-      [usuario.password, usuario.rol || 'profesional', usuario.tokenConfirmacion, usuario.tokenExpira, id]
+  // Un solo UPDATE: solo escribe si la fila conserva el estado y el enlace que se leyeron en
+  // «anterior» (IS compara también los NULL). Devuelve true si escribió.
+  reactivar: async (id, usuario, anterior) => {
+    const resultado = await consultar(
+      "UPDATE usuarios SET password = ?, rol = ?, estado = 'pendiente', token_confirmacion = ?, token_expira = ? WHERE id = ? AND estado = ? AND token_confirmacion IS ?",
+      [usuario.password, usuario.rol, usuario.tokenConfirmacion, usuario.tokenExpira, id, anterior.estado, anterior.token_confirmacion]
     );
+    return resultado.rowsAffected > 0;
   },
 
   // Vuelta atrás de la renovación de un enlace caducado: solo restaura si el enlace sigue siendo
