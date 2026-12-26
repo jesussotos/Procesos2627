@@ -40,7 +40,7 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 | 3.1.1 | Reactivar una cuenta solo si no ha cambiado | agentes | 2 | 2026-12-26 | 2026-12-26 | 2026-12-26 | | 3 | |
 | 3.1.2 | Deshacer y activar cuentas solo si no han cambiado | agentes | 2 | 2026-12-26 | 2026-12-26 | 2026-12-26 | | 1 | |
 | 3.2 | Perfil del cliente | agentes | 3 | 2026-12-20 | 2026-12-26 | 2026-12-26 | | 1 | |
-| 3.3 | Límite de registros por conexión | agentes | 2 | 2026-12-20 | 2026-12-26 | | | 0 | |
+| 3.3 | Límite de registros por conexión | agentes | 2 | 2026-12-20 | 2026-12-26 | 2026-12-26 | | 1 | |
 | 3.4 | Pedir un servicio | agentes | 5 | 2026-12-20 | | | | 0 | |
 | 3.5 | Presupuesto, aceptación y rechazos | agentes | 5 | 2026-12-20 | | | | 0 | |
 | 3.6 | Confirmar, cambiar fechas, cancelar y terminar | agentes | 5 | 2026-12-20 | | | | 0 | |
@@ -243,16 +243,20 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 ## Tarea 3.3: límite de registros por conexión
 - **Sensible:** no
 - **Bucle:** ligero
-- **Estado:** en curso
+- **Estado:** aprobada (commit de partida `1f909d7`)
 
 Criterios de aceptación:
-- [ ] Desde una misma dirección IP se permiten **5 registros por hora**, de cliente o de profesional. El sexto se rechaza con un 429 y un mensaje que diga que se espere y lo intente más tarde.
-- [ ] Cuentan los intentos de registro que llegan al servidor, salgan bien o mal. Los rechazados con el 429 no cuentan (aclarado por Jesús el 2026-12-26).
-- [ ] El límite usa la IP real del visitante en Cloud Run, que está detrás de un proxy, y no la del proxy.
-- [ ] El inicio de sesión, la confirmación de cuenta y la búsqueda no tienen este límite.
-- [ ] Si hace falta una dependencia nueva, el orquestador lo pregunta antes (regla de `CLAUDE.md`).
+- [x] Desde una misma dirección IP se permiten **5 registros por hora**, de cliente o de profesional. El sexto se rechaza con un 429 y un mensaje que diga que se espere y lo intente más tarde.
+- [x] Cuentan los intentos de registro que llegan al servidor, salgan bien o mal. Los rechazados con el 429 no cuentan (aclarado por Jesús el 2026-12-26).
+- [x] El límite usa la IP real del visitante en Cloud Run, que está detrás de un proxy, y no la del proxy.
+- [x] El inicio de sesión, la confirmación de cuenta y la búsqueda no tienen este límite.
+- [x] Si hace falta una dependencia nueva, el orquestador lo pregunta antes (regla de `CLAUDE.md`).
 
 Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+- Vuelta 1: aprobada por el revisor (Sonnet), sin fallos graves ni de seguridad. Valoró las pruebas leyéndolas, sin alterar el código para ver si lo detectan.
+- Antes de la revisión (programador, pruebas): una prueba buscaba profesionales sin elegir ciudad y esperaba un 200, cuando la búsqueda ya exigía ciudad. La corrigió el tester.
+- Menor (revisor, código): cada petición rechazada con el 429 hace también una escritura en la base. El borrado de caducados no usa el índice, sin importancia con una tabla pequeña. Las IP caducadas solo se borran cuando llega otro intento.
+- Deuda anterior (revisor), **para la revisión de seguridad del hito**: un registro sin cuerpo muestra al usuario el mensaje interno de JavaScript, en inglés.
 
 ### Interfaz aprobada por Jesús (2026-12-26)
 - **Ruta:** solo cambia `POST /api/usuarios/registro`. Los 5 primeros intentos de una IP en una hora responden como antes (201 o 400). El sexto responde **429** con `{ error: 'Se han hecho demasiados registros desde esta conexión. Espera un poco e inténtalo más tarde' }`, sin crear la cuenta ni enviar el correo.
@@ -264,6 +268,15 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 - **Tabla nueva** `intentos_registro` (`id`, `ip`, `momento`). `limpiar()` la vacía.
 - **IPv6:** se cuenta por red `/64`. Una IPv4 escrita como IPv6 (`::ffff:1.2.3.4`) cuenta como esa IPv4.
 - **Pendiente tras desplegar:** confirmar en Cloud Run que la última dirección de `X-Forwarded-For` es la del visitante.
+
+### Notas para la tarea 3.4
+- La interfaz está **sin proponer ni aprobar**. Hay que enseñársela a Jesús antes de lanzar al tester.
+- Hay 599 pruebas y pasan todas. `test/api-cuentas.test.js` muestra cómo probar por HTTP. Cada prueba puede hacer como mucho 5 registros por HTTP desde la misma IP; con `X-Forwarded-For` se usan otras.
+- El perfil completo se comprueba con `aPerfilCliente` (`logica.js`), único sitio que calcula `completo` y `faltan`.
+- Para el límite de 5 solicitudes al día sirve el patrón de `anotarIntentoRegistro` (`datos.js`): contar e insertar en la misma sentencia. Falta decidir si «al día» es día natural o 24 horas.
+- Las fotos de una solicitud son privadas. `GET /api/imagenes/:id` es pública y con caché: no sirve para ellas.
+- El precio del servicio admite seis tipos: `fijo`, `hora`, `unidad`, `desde`, `consultar` y `presupuesto` (D-26). Los criterios de la 3.5 no nombran `presupuesto`.
+- Tablas nuevas: añadirlas a `limpiar()` y decidir si van en `BORRADOS_AL_REACTIVAR` (ver la 3.8).
 
 ## Tarea 3.4: pedir un servicio
 - **Sensible:** sí
