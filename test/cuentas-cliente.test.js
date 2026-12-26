@@ -457,7 +457,7 @@ describe('datos.vincularGoogle con el tipo de cuenta', () => {
     expect(await datos.buscarPorId(antes.id)).toEqual(antes);
   });
 
-  test.each(['pendiente', 'eliminado'])('En estado %s devuelve true, activa y pone el tipo y la contraseña nuevos', async (estado) => {
+  test.each(['pendiente'])('En estado %s devuelve true, activa y pone el tipo y la contraseña nuevos', async (estado) => {
     await datos.guardar({
       email: 'ana@gmail.com', password: 'antigua', rol: 'profesional', estado,
       tokenConfirmacion: estado === 'pendiente' ? 'enlace' : null,
@@ -470,6 +470,15 @@ describe('datos.vincularGoogle con el tipo de cuenta', () => {
     const despues = await datos.buscarPorId(id);
     expect(despues).toMatchObject({ estado: 'activo', rol: 'cliente', password: 'inutilizable', google_id: 'g-1' });
     expect(despues.token_confirmacion).toBeNull();
+  });
+
+  test('En estado eliminado devuelve false y no cambia nada', async () => {
+    await datos.guardar({ email: 'ana@gmail.com', password: 'antigua', rol: 'profesional', estado: 'eliminado' });
+    const antes = await datos.buscarPorEmail('ana@gmail.com');
+
+    await expect(datos.vincularGoogle(antes.id, 'g-1', 'inutilizable', 'cliente')).resolves.toBe(false);
+
+    expect(await datos.buscarPorId(antes.id)).toEqual(antes);
   });
 });
 

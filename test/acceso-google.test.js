@@ -342,14 +342,11 @@ describe('Acceso con Google: carreras con otros registros (tarea 2.3)', () => {
       expect(despues.token_confirmacion).toBeNull();
     });
 
-    test('V3. Con la fila eliminada pone la contraseña nueva y la deja activa', async () => {
+    test('V3. Con la fila eliminada devuelve false y no cambia nada', async () => {
       const fila = await eliminada('e@gmail.com', 'clave-e');
       expect(fila.estado).toBe('eliminado');
-      await datos.vincularGoogle(fila.id, 'g-3', 'inutilizable-3', 'profesional');
-      const despues = await datos.buscarPorId(fila.id);
-      expect(despues.password).toBe('inutilizable-3');
-      expect(despues.google_id).toBe('g-3');
-      expect(despues.estado).toBe('activo');
+      await expect(datos.vincularGoogle(fila.id, 'g-3', 'inutilizable-3', 'profesional')).resolves.toBe(false);
+      expect(await datos.buscarPorId(fila.id)).toEqual(fila);
     });
   });
 });
