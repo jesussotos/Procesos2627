@@ -36,8 +36,28 @@ if (!accesoGoogle) {
   console.warn('[google] Faltan GOOGLE_CLIENT_ID o GOOGLE_CLIENT_SECRET: el acceso con Google queda desactivado');
 }
 
-app.use(express.json());
+// Cloud Run pone un proxy delante: con 1, req.ip es la última dirección de X-Forwarded-For, que es
+// la que añade el proxy. Las anteriores las puede inventar el visitante
+app.set('trust proxy', 1);
+
 app.use(morgan('dev'));
+
+// Límite de registros por conexión. Va antes de express.json() para que cuenten también
+// los cuerpos mal formados
+app.post('/api/usuarios/registro', async (req, res, next) => {
+  try {
+    await logica.comprobarLimiteRegistro(req.ip);
+    next();
+  } catch (error) {
+    if (error.status === 429) {
+      return res.status(429).json({ error: error.message });
+    }
+    console.error('[registro] No se pudo comprobar el límite:', error.message);
+    res.status(500).json({ error: 'No se ha podido completar el registro. Inténtalo más tarde' });
+  }
+});
+
+app.use(express.json());
 app.use(express.static(path.join(__dirname, '../cliente')));
 
 // Middleware de autenticación: token válido y cuenta todavía activa (RN-08)

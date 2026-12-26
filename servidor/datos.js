@@ -174,6 +174,17 @@ async function inicializar() {
     )
   `);
 
+  // Intentos de registro de la última hora, para el límite por conexión. Van en la base y no en
+  // memoria para que el límite sea el mismo en todas las instancias de Cloud Run
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS intentos_registro (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ip TEXT NOT NULL,
+      momento INTEGER NOT NULL
+    )
+  `);
+  await db.execute('CREATE INDEX IF NOT EXISTS intentos_registro_ip ON intentos_registro (ip, momento)');
+
   // Los sectores iniciales solo se cargan si la tabla está vacía, para respetar los cambios del administrador
   const { rows } = await db.execute('SELECT COUNT(*) AS total FROM sectores');
   if (Number(rows[0][0]) === 0) {
@@ -762,8 +773,25 @@ module.exports = {
     await consultar("DELETE FROM imagenes WHERE usuario_id = ? AND tipo = 'logo'", [usuarioId]);
   },
 
+  // Anota el intento salvo que esa IP ya tenga `maximo` posteriores a `desde`; devuelve si lo anotó.
+  // Cuenta e inserta en la misma sentencia para que las peticiones simultáneas no superen el máximo.
+  // De paso borra los caducados de todas las IP, así la tabla no crece sin fin
+  anotarIntentoRegistro: async (ip, ahora, desde, maximo) => {
+    await baseLista();
+    const [, insercion] = await db.batch([
+      { sql: 'DELETE FROM intentos_registro WHERE momento <= ?', args: [desde] },
+      {
+        sql: `INSERT INTO intentos_registro (ip, momento) SELECT ?, ?
+              WHERE (SELECT COUNT(*) FROM intentos_registro WHERE ip = ? AND momento > ?) < ?`,
+        args: [ip, ahora, ip, desde, maximo]
+      }
+    ], 'write');
+    return insercion.rowsAffected > 0;
+  },
+
   // Solo para las pruebas: vacía los datos (las ciudades son un catálogo fijo)
   limpiar: async () => {
+    await consultar('DELETE FROM intentos_registro');
     await consultar('DELETE FROM servicios');
     await consultar('DELETE FROM imagenes');
     await consultar('DELETE FROM perfil_sectores');

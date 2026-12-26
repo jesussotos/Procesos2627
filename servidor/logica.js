@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const net = require('net');
 const datos = require('./datos');
 const { normalizar } = require('./normalizar');
 require('dotenv').config();
@@ -38,6 +39,25 @@ function validarTipoDeCuenta(rol) {
   if (!TIPOS_DE_CUENTA.includes(rol)) {
     throw errorDe('Elige si eres cliente o profesional', 400);
   }
+}
+
+const MAXIMO_REGISTROS_POR_CONEXION = 5;
+const VENTANA_REGISTROS_MS = 60 * 60 * 1000; // 1 hora
+
+// Con qué clave se cuenta cada conexión. En IPv6 un mismo visitante dispone de toda una red /64,
+// así que se cuenta la red; una IPv4 escrita como IPv6 (::ffff:...) cuenta como esa IPv4
+function claveDeConexion(ip) {
+  if (!net.isIPv6(ip)) return String(ip);
+  // URL deja cualquier forma de escribir la dirección en una sola (no admite la zona «%eth0»)
+  const canonica = new URL(`http://[${ip.split('%')[0]}]`).hostname.slice(1, -1);
+  const [inicio, fin] = canonica.split('::').map((parte) => (parte ? parte.split(':') : []));
+  const bloques = fin ? [...inicio, ...Array(8 - inicio.length - fin.length).fill('0'), ...fin] : inicio;
+  if (bloques.slice(0, 6).join(':') === '0:0:0:0:0:ffff') {
+    return bloques.slice(6)
+      .flatMap((bloque) => [parseInt(bloque, 16) >> 8, parseInt(bloque, 16) & 255])
+      .join('.');
+  }
+  return `${bloques.slice(0, 4).join(':')}::/64`;
 }
 
 const LONGITUD_MAXIMA_SECTOR = 50;
@@ -467,6 +487,17 @@ const logica = {
 
   configurarGoogle: (adaptador) => {
     google = adaptador;
+  },
+
+  // Anota un intento de registro desde esa IP o lo rechaza si ya ha hecho demasiados en la última
+  // hora. Cuentan todos los intentos, salgan bien o mal; los rechazados no
+  comprobarLimiteRegistro: async (ip) => {
+    const ahora = Date.now();
+    const anotado = await datos.anotarIntentoRegistro(
+      claveDeConexion(ip), ahora, ahora - VENTANA_REGISTROS_MS, MAXIMO_REGISTROS_POR_CONEXION);
+    if (!anotado) {
+      throw errorDe('Se han hecho demasiados registros desde esta conexión. Espera un poco e inténtalo más tarde', 429);
+    }
   },
 
   // Registro asíncrono: la cuenta queda pendiente hasta confirmar el correo.
