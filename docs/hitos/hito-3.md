@@ -37,8 +37,8 @@ Una fila por tarea. De aquí salen las gráficas de la memoria, así que no se c
 | ID | Tarea | Responsable | Puntos | Creada | Inicio | Aprobada | Integrada | Vueltas | PR |
 |---|---|---|---|---|---|---|---|---|---|
 | 3.1 | Cuentas de cliente y selector de tipo | agentes | 5 | 2026-12-20 | 2026-12-26 | 2026-12-26 | | 1 | |
-| 3.1.1 | Reactivar una cuenta solo si no ha cambiado | agentes | 2 | 2026-12-26 | 2026-12-26 | | | 2 | |
-| 3.2 | Perfil del cliente | agentes | 3 | 2026-12-20 | | | | 0 | |
+| 3.1.1 | Reactivar una cuenta solo si no ha cambiado | agentes | 2 | 2026-12-26 | 2026-12-26 | 2026-12-26 | | 3 | |
+| 3.2 | Perfil del cliente | agentes | 3 | 2026-12-20 | 2026-12-26 | | | 0 | |
 | 3.3 | Límite de registros por conexión | agentes | 2 | 2026-12-20 | | | | 0 | |
 | 3.4 | Pedir un servicio | agentes | 5 | 2026-12-20 | | | | 0 | |
 | 3.5 | Presupuesto, aceptación y rechazos | agentes | 5 | 2026-12-20 | | | | 0 | |
@@ -122,7 +122,7 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 ### Notas para la tarea 3.2
 
 **Punto de partida**
-- Rama `hito-3`, sin subir. `npm test`: 316 pruebas, todas pasan.
+- Rama `hito-3`, sin subir. `npm test`: 377 pruebas tras la 3.1.1, todas pasan.
 - No hay tablas ni campos para los datos del cliente. La 3.1 solo usa `usuarios.rol = 'cliente'`. La interfaz de la 3.2 se aprobó el 2026-12-26 y está en su sección.
 
 **Lo que ya existe**
@@ -150,7 +150,7 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 Añadida por Jesús el 2026-12-26. Se hace antes de la 3.2. Su primer commit la llama 3.10; Jesús la renombró a 3.1.1.
 - **Sensible:** sí
 - **Bucle:** completo
-- **Estado:** en curso
+- **Estado:** aprobada (commit de partida `290ec24`)
 
 **Interfaz (aprobada por Jesús el 2026-12-26):**
 - `datos.reactivar(id, usuario, anterior)`: `anterior` es la fila leída (`estado` y `token_confirmacion`). En un solo `UPDATE`, escribe solo si la fila conserva ese estado y ese enlace. Devuelve `true` o `false`.
@@ -163,22 +163,25 @@ Añadida por Jesús el 2026-12-26. Se hace antes de la 3.2. Su primer commit la 
 **El problema:** `datos.reactivar` escribe sin comprobar si la cuenta ha cambiado desde que se leyó. Un registro que leyó una cuenta caducada o eliminada puede devolver a pendiente, y cambiar de tipo, una cuenta que su dueño acaba de activar con Google.
 
 Criterios de aceptación:
-- [ ] Si la cuenta cambia entre la lectura y la escritura del registro (la activa su dueño con Google o llega otro registro), la cuenta queda como la dejó el otro: mismo tipo, estado, contraseña, enlace, perfil e imágenes.
-- [ ] En ese caso, el registro responde «El usuario ya existe» y no envía ningún correo.
-- [ ] Si la cuenta eliminada cambia mientras su dueño entra con Google, se aplica la regla de D-37 sobre el estado que tenga en ese momento.
-- [ ] Sin cambios simultáneos, reactivar y renovar funcionan como hasta ahora.
-- [ ] Las pruebas reproducen los casos forzando el orden de las operaciones.
+- [x] Si la cuenta cambia entre la lectura y la escritura del registro (la activa su dueño con Google o llega otro registro), la cuenta queda como la dejó el otro: mismo tipo, estado, contraseña, enlace, perfil e imágenes.
+- [x] En ese caso, el registro responde «El usuario ya existe» y no envía ningún correo.
+- [x] Si la cuenta eliminada cambia mientras su dueño entra con Google, se aplica la regla de D-37 sobre el estado que tenga en ese momento.
+- [x] Sin cambios simultáneos, reactivar y renovar funcionan como hasta ahora.
+- [x] Las pruebas reproducen los casos forzando el orden de las operaciones.
 
 Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 - Vuelta 1 (orquestador), pruebas: fallaban G1 y G2 de `test/acceso-google.test.js`, porque una cuarta llamada a `datos.reactivar`, por un alias, seguía con la firma antigua. La corrigió el tester.
 - Vuelta 2, revisor (Opus), código (grave, reproducido): reactivar y borrar son consultas separadas. Si la base falla entre las dos, la cuenta queda reactivada con el perfil y las imágenes antiguos, que ya nada borra y pueden volver a publicarse (incumple D-17). Arreglo: `datos.reactivar` hace las dos cosas en una sola operación atómica, con la misma firma.
 - Menor (revisor, residual): un perfil que el dueño guarde entre la reactivación y el borrado se pierde. Lo cierra el mismo arreglo.
 - Deuda anterior (revisor): si falla el correo al reactivar una cuenta eliminada (`marcarEliminado`, reproducido) o en un alta nueva (`eliminarPorEmail`, solo leído), se deshace la cuenta aunque su dueño la acabe de activar con Google. Ya estaba apuntado en la 2.3. `datos.confirmar` activa por `id`, sin exigir el enlace leído. **Pendiente de que Jesús decida.**
+- Vuelta 3: `datos.reactivar` borra y reactiva en un solo `batch`. Aprobada por el revisor (Opus): alteró el código de 12 formas y las pruebas detectaron todas. Leyó el cliente de Turso y la operación también es atómica allí; no se ha probado contra Turso.
+- Menor (revisor, código): el comentario anterior a `datos.reactivar` en `registrarUsuario` junta dos ideas y se lee mal.
+- Deuda anterior (revisor, reproducida): si una cuenta se elimina entre la lectura y `vincularGoogle`, la entrada con Google la vuelve a activar con sus datos antiguos (incumple D-17). Solo entra el dueño del correo. **Pendiente de que Jesús decida**, junto con la anterior.
 
 ## Tarea 3.2: perfil del cliente
 - **Sensible:** no
 - **Bucle:** ligero
-- **Estado:** pendiente
+- **Estado:** en curso
 
 **Interfaz (aprobada por Jesús el 2026-12-26):**
 - Base de datos: tabla nueva `clientes` (`usuario_id` clave primaria, `nombre`, `telefono`, `ciudad_id`, `actualizado`), con `CREATE TABLE IF NOT EXISTS`.
