@@ -65,6 +65,7 @@ async function obtenerSector(id) {
 
 const LIMITES_PERFIL = {
   nombreComercial: 80,
+  nombreCliente: 80,
   descripcion: 1000,
   especialidad: 150,
   telefono: 20,
@@ -390,6 +391,26 @@ function exigirProfesional(usuario) {
   if (!usuario || usuario.rol !== 'profesional') {
     throw errorDe('Solo los profesionales tienen perfil', 403);
   }
+}
+
+function exigirCliente(usuario) {
+  if (!usuario || usuario.rol !== 'cliente') {
+    throw errorDe('Solo los clientes tienen este perfil', 403);
+  }
+}
+
+// Perfil del cliente tal como lo ve su dueño. Único sitio que decide qué falta y si está completo
+function aPerfilCliente(fila) {
+  const nombre = fila?.nombre || '';
+  const telefono = fila?.telefono || '';
+  const ciudad = fila?.ciudad_id
+    ? { id: fila.ciudad_id, nombre: fila.ciudad_nombre, provincia: fila.provincia }
+    : null;
+  const faltan = [];
+  if (!nombre) faltan.push('el nombre');
+  if (!telefono) faltan.push('el teléfono');
+  if (!ciudad) faltan.push('la ciudad');
+  return { nombre, telefono, ciudad, completo: faltan.length === 0, faltan };
 }
 
 // Adaptador de correo inyectado desde la composición (api.js) o desde las pruebas.
@@ -905,6 +926,32 @@ const logica = {
     await datos.reemplazarCiudadesPerfil(perfilId, ciudades);
     console.log(`[perfil] Perfil de ${usuario.email} guardado`);
     return await logica.obtenerPerfil(usuario);
+  },
+
+  // --- Perfil del cliente ---
+  // El id sale siempre de la sesión: cada cliente solo ve y cambia el suyo
+
+  obtenerCliente: async (usuario) => {
+    exigirCliente(usuario);
+    return aPerfilCliente(await datos.buscarClientePorUsuario(usuario.id));
+  },
+
+  // Cuerpo: { nombre, telefono, ciudadId }. Valida todo antes de escribir nada.
+  guardarCliente: async (usuario, entrada) => {
+    exigirCliente(usuario);
+    const { nombre, telefono, ciudadId } = entrada ?? {};
+    const cliente = {
+      nombre: textoLimpio(nombre, 'nombre', LIMITES_PERFIL.nombreCliente, { obligatorio: true }),
+      telefono: telefonoValido(telefono, 'teléfono'),
+      ciudadId
+    };
+    if (!cliente.telefono) throw errorDe('El campo teléfono es obligatorio', 400);
+    if (!idValido(ciudadId) || !(await datos.buscarCiudadPorId(ciudadId))) {
+      throw errorDe('Elige una ciudad de la lista', 400);
+    }
+    await datos.guardarCliente(usuario.id, cliente);
+    console.log(`[cliente] Perfil de ${usuario.email} guardado`);
+    return await logica.obtenerCliente(usuario);
   },
 
   // --- Servicios (RF-14, RF-15) ---

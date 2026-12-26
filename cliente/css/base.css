@@ -393,6 +393,20 @@ textarea:focus {
   padding-bottom: 96px;
 }
 
+.cliente-cuerpo > * {
+  max-width: 720px;
+}
+
+.aviso-incompleto {
+  padding: 12px 16px;
+  font-size: 0.875rem;
+  color: var(--ambar);
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-left: 3px solid var(--ambar);
+  border-radius: 0 var(--radio) var(--radio) 0;
+}
+
 @media (max-width: 760px) {
   .contenedor {
     padding: 0 16px;

@@ -282,6 +282,25 @@ app.put('/api/perfil', requerirAutenticacion, async (req, res) => {
   }
 });
 
+// --- PERFIL DEL CLIENTE ---
+// Sin :id en la ruta, como el del profesional
+
+app.get('/api/cliente', requerirAutenticacion, async (req, res) => {
+  try {
+    res.json(await logica.obtenerCliente(req.usuario));
+  } catch (error) {
+    res.status(error.status || 500).json({ error: error.message });
+  }
+});
+
+app.put('/api/cliente', requerirAutenticacion, async (req, res) => {
+  try {
+    res.json(await logica.guardarCliente(req.usuario, req.body));
+  } catch (error) {
+    res.status(error.status || 400).json({ error: error.message });
+  }
+});
+
 // --- SERVICIOS DEL PROFESIONAL (RF-14, RF-15) ---
 // Los permisos (RN-02) y las reglas de precio (RN-06) los aplica la lógica
 

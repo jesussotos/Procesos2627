@@ -8,6 +8,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&display=swap">
   <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/perfil.css">
+  <link rel="stylesheet" href="css/interfaz.css">
 </head>
 <body>
 
@@ -25,20 +27,61 @@
     <div class="contenedor">
       <div>
         <h1 class="titulo">Mi perfil</h1>
-        <p class="subtitulo">Tu cuenta de cliente.</p>
+        <p class="subtitulo">Tus datos para pedir servicios. No aparecen en el buscador ni en las fichas.</p>
       </div>
     </div>
   </section>
 
   <main class="contenedor cliente-cuerpo">
     <div id="mensaje" class="alert" role="status"></div>
-    <section class="panel">
-      <p>Ya puedes <a href="/">buscar profesionales</a> en tu ciudad.</p>
-    </section>
+
+    <div class="perfil-formulario">
+      <p id="aviso-incompleto" class="aviso-incompleto" role="status" hidden></p>
+
+      <form id="form-cliente" class="perfil-formulario" novalidate>
+        <p class="nota-obligatorio"><span class="obligatorio" aria-hidden="true">*</span> Campo obligatorio</p>
+        <section class="panel">
+          <div class="panel-cabecera">
+            <h2>Tus datos</h2>
+            <p>Cómo te llamas, dónde estás y a qué número llamarte.</p>
+          </div>
+          <div class="campos">
+            <div class="form-group">
+              <label for="nombre">Nombre <span class="obligatorio" aria-hidden="true">*</span></label>
+              <input id="nombre" type="text" maxlength="80" autocomplete="name" required>
+            </div>
+            <div class="form-group">
+              <label for="telefono">Teléfono <span class="obligatorio" aria-hidden="true">*</span></label>
+              <div class="con-prefijo">
+                <input id="telefono-prefijo" class="prefijo" type="text" inputmode="tel" maxlength="4" value="+34" aria-label="Prefijo del teléfono">
+                <input id="telefono" type="tel" maxlength="20" autocomplete="tel-national" placeholder="600 111 222" required>
+              </div>
+            </div>
+            <div class="form-group buscador-ciudad">
+              <label for="buscar-ciudad">Ciudad <span class="obligatorio" aria-hidden="true">*</span></label>
+              <input id="buscar-ciudad" type="text" autocomplete="off" placeholder="Escribe al menos 2 letras" required>
+              <ul id="sugerencias" class="sugerencias" role="listbox" hidden></ul>
+            </div>
+          </div>
+        </section>
+
+        <div class="pie-formulario">
+          <p class="ayuda">Ya puedes <a href="/">buscar profesionales</a> en tu ciudad.</p>
+          <button type="submit" class="btn btn-primary" id="btn-guardar">Guardar perfil</button>
+        </div>
+      </form>
+
+      <section class="panel zona-cuenta">
+        <p>Si eliminas tu cuenta, dejas de poder entrar con ella. Podrás volver a registrarte con el mismo correo.</p>
+        <button id="btn-eliminar" class="btn btn-peligro" type="button">Eliminar mi cuenta</button>
+      </section>
+    </div>
   </main>
 
+  <script src="interfaz.js"></script>
   <script src="rest.js"></script>
   <script src="publico.js"></script>
+  <script src="campos.js"></script>
   <script src="cliente.js"></script>
 </body>
 </html>

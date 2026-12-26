@@ -161,57 +161,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       pintarCiudades();
     }
     inputCiudad.value = '';
-    cerrarSugerencias();
+    autocompletado.cerrar();
     inputCiudad.focus();
   }
 
-  function cerrarSugerencias() {
-    listaSugerencias.hidden = true;
-    listaSugerencias.replaceChildren();
-  }
-
-  let esperaBusqueda;
-  let ultimaBusqueda = 0;
-  inputCiudad.addEventListener('input', () => {
-    clearTimeout(esperaBusqueda);
-    const texto = inputCiudad.value.trim();
-    if (texto.length < 2) return cerrarSugerencias();
-    esperaBusqueda = setTimeout(async () => {
-      const numero = ++ultimaBusqueda;
-      try {
-        const ciudades = await Rest.publico('GET', `/api/ciudades?q=${encodeURIComponent(texto)}`);
-        if (numero !== ultimaBusqueda) return; // llegó tarde una búsqueda anterior
-        listaSugerencias.replaceChildren();
-        if (ciudades.length === 0) {
-          const vacio = document.createElement('li');
-          vacio.className = 'sin-resultados';
-          vacio.textContent = 'No hay ninguna ciudad con ese nombre';
-          listaSugerencias.appendChild(vacio);
-        }
-        ciudades.forEach(ciudad => {
-          const opcion = document.createElement('li');
-          opcion.setAttribute('role', 'option');
-          opcion.textContent = `${ciudad.nombre} (${ciudad.provincia})`;
-          opcion.addEventListener('mousedown', (e) => { e.preventDefault(); anadirCiudad(ciudad); });
-          listaSugerencias.appendChild(opcion);
-        });
-        listaSugerencias.hidden = false;
-      } catch (error) {
-        if (numero === ultimaBusqueda) cerrarSugerencias(); // una respuesta tardía no toca las sugerencias
-      }
-    }, 200);
+  const autocompletado = Campos.autocompletarCiudades({
+    input: inputCiudad, lista: listaSugerencias, alElegir: anadirCiudad
   });
-  // Enter añade la primera sugerencia en lugar de enviar el formulario
-  inputCiudad.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      const primera = listaSugerencias.querySelector('li[role=option]');
-      if (primera) primera.dispatchEvent(new MouseEvent('mousedown'));
-    } else if (e.key === 'Escape') {
-      cerrarSugerencias();
-    }
-  });
-  inputCiudad.addEventListener('blur', () => setTimeout(cerrarSugerencias, 150));
 
   // --- Logo y fotos de trabajos (RF-23) ---
 
@@ -639,33 +595,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // --- Teléfonos con prefijo (D-35) ---
-
-  // El servidor guarda «+34 600 111 222»; los números antiguos sin prefijo son españoles
-  function separarTelefono(valor) {
-    const texto = (valor || '').trim();
-    const conPrefijo = texto.match(/^\+(\d{1,3}) (.*)$/);
-    if (conPrefijo) return ['+' + conPrefijo[1], conPrefijo[2]];
-    if (texto.startsWith('+34')) return ['+34', texto.slice(3).trim()];
-    if (texto.startsWith('+')) return ['', texto];
-    return ['+34', texto];
-  }
-
-  // Prefijo y número juntos para enviarlos; sin número, el campo va vacío aunque haya prefijo
-  function unirTelefono(clave) {
-    const numero = campos[clave].value.trim();
-    if (!numero) return '';
-    const prefijo = prefijos[clave].value.trim();
-    if (!prefijo) return numero;
-    return `${prefijo.startsWith('+') ? prefijo : `+${prefijo}`} ${numero}`;
-  }
-
   // --- Cargar y guardar ---
 
   function pintarPerfil(perfil) {
     Object.entries(campos).forEach(([clave, input]) => { input.value = perfil[clave] || ''; });
     Object.keys(prefijos).forEach((clave) => {
-      [prefijos[clave].value, campos[clave].value] = separarTelefono(perfil[clave]);
+      [prefijos[clave].value, campos[clave].value] = Campos.separarTelefono(perfil[clave]);
     });
     document.getElementById('contador-descripcion').textContent = campos.descripcion.value.length;
     ciudadesElegidas = Array.isArray(perfil.ciudades) ? [...perfil.ciudades] : [];
@@ -695,8 +630,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     boton.disabled = true;
     try {
       const cuerpo = Object.fromEntries(Object.entries(campos).map(([clave, input]) => [clave, input.value]));
-      cuerpo.telefono = unirTelefono('telefono');
-      cuerpo.whatsapp = unirTelefono('whatsapp');
+      cuerpo.telefono = Campos.unirTelefono(prefijos.telefono.value, campos.telefono.value);
+      cuerpo.whatsapp = Campos.unirTelefono(prefijos.whatsapp.value, campos.whatsapp.value);
       cuerpo.sectores = sectoresDelFormulario().map(({ sectorId, especialidad }) => ({ sectorId, especialidad }));
       cuerpo.ciudades = ciudadesElegidas.map(c => c.id);
       let perfil;

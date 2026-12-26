@@ -163,6 +163,17 @@ async function inicializar() {
     )
   `);
 
+  // Perfil del cliente. Es privado: no sale en el buscador ni en las fichas
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS clientes (
+      usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id),
+      nombre TEXT NOT NULL,
+      telefono TEXT NOT NULL,
+      ciudad_id INTEGER NOT NULL REFERENCES ciudades(id),
+      actualizado INTEGER NOT NULL
+    )
+  `);
+
   // Los sectores iniciales solo se cargan si la tabla está vacía, para respetar los cambios del administrador
   const { rows } = await db.execute('SELECT COUNT(*) AS total FROM sectores');
   if (Number(rows[0][0]) === 0) {
@@ -298,7 +309,8 @@ const BORRADOS_AL_REACTIVAR = [
   ['perfil_sectores', DEL_PERFIL],
   ['perfil_ciudades', DEL_PERFIL],
   ['perfiles', 'usuario_id = ?'],
-  ['imagenes', 'usuario_id = ?']
+  ['imagenes', 'usuario_id = ?'],
+  ['clientes', 'usuario_id = ?']
 ];
 
 module.exports = {
@@ -461,6 +473,28 @@ module.exports = {
 
   buscarCiudadPorId: async (id) => {
     return buscarUno('SELECT id, nombre, provincia FROM ciudades WHERE id = ?', [id]);
+  },
+
+  // --- Perfil del cliente ---
+
+  buscarClientePorUsuario: async (usuarioId) => {
+    return buscarUno(
+      `SELECT cl.nombre, cl.telefono, c.id AS ciudad_id, c.nombre AS ciudad_nombre, c.provincia
+       FROM clientes cl LEFT JOIN ciudades c ON c.id = cl.ciudad_id
+       WHERE cl.usuario_id = ?`,
+      [usuarioId]
+    );
+  },
+
+  guardarCliente: async (usuarioId, cliente) => {
+    await consultar(
+      `INSERT INTO clientes (usuario_id, nombre, telefono, ciudad_id, actualizado)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (usuario_id) DO UPDATE SET
+         nombre = excluded.nombre, telefono = excluded.telefono,
+         ciudad_id = excluded.ciudad_id, actualizado = excluded.actualizado`,
+      [usuarioId, cliente.nombre, cliente.telefono, cliente.ciudadId, Date.now()]
+    );
   },
 
   // --- Perfil del profesional ---
@@ -717,6 +751,7 @@ module.exports = {
     await consultar('DELETE FROM perfil_sectores');
     await consultar('DELETE FROM perfil_ciudades');
     await consultar('DELETE FROM perfiles');
+    await consultar('DELETE FROM clientes');
     await consultar('DELETE FROM usuarios');
     await consultar('DELETE FROM sectores');
   }
