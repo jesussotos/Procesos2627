@@ -290,6 +290,17 @@ async function buscarUno(sql, args) {
   return aObjetos(resultado)[0] || null;
 }
 
+// Lo que se borra de una cuenta al reactivarla desde cero (D-17): tabla y filtro, con un único «?»
+// para el id del usuario. El orden respeta las claves ajenas
+const DEL_PERFIL = 'perfil_id IN (SELECT id FROM perfiles WHERE usuario_id = ?)';
+const BORRADOS_AL_REACTIVAR = [
+  ['servicios', DEL_PERFIL],
+  ['perfil_sectores', DEL_PERFIL],
+  ['perfil_ciudades', DEL_PERFIL],
+  ['perfiles', 'usuario_id = ?'],
+  ['imagenes', 'usuario_id = ?']
+];
+
 module.exports = {
   guardar: async (usuario) => {
     const resultado = await consultar(
@@ -359,14 +370,26 @@ module.exports = {
 
   // Reactivación de una cuenta eliminada (RN-11): misma fila, datos nuevos y pendiente de confirmar.
   // También sirve para renovar una cuenta pendiente con el enlace caducado.
-  // Un solo UPDATE: solo escribe si la fila conserva el estado y el enlace que se leyeron en
-  // «anterior» (IS compara también los NULL). Devuelve true si escribió.
+  // Con usuario.borrarDatosAnteriores borra además su perfil y sus imágenes.
+  // Todo va en una transacción: si falla una sentencia, no cambia nada. Cada sentencia solo actúa si
+  // la fila conserva el estado y el enlace que se leyeron en «anterior» (IS compara también los
+  // NULL), y el UPDATE va el último porque cambia esa condición. Devuelve true si escribió.
   reactivar: async (id, usuario, anterior) => {
-    const resultado = await consultar(
-      "UPDATE usuarios SET password = ?, rol = ?, estado = 'pendiente', token_confirmacion = ?, token_expira = ? WHERE id = ? AND estado = ? AND token_confirmacion IS ?",
-      [usuario.password, usuario.rol, usuario.tokenConfirmacion, usuario.tokenExpira, id, anterior.estado, anterior.token_confirmacion]
-    );
-    return resultado.rowsAffected > 0;
+    const sinCambios = 'id = ? AND estado = ? AND token_confirmacion IS ?';
+    const leido = [id, anterior.estado, anterior.token_confirmacion];
+    const borrados = usuario.borrarDatosAnteriores ? BORRADOS_AL_REACTIVAR : [];
+    await baseLista();
+    const resultados = await db.batch([
+      ...borrados.map(([tabla, filtro]) => ({
+        sql: `DELETE FROM ${tabla} WHERE ${filtro} AND EXISTS (SELECT 1 FROM usuarios WHERE ${sinCambios})`,
+        args: [id, ...leido]
+      })),
+      {
+        sql: `UPDATE usuarios SET password = ?, rol = ?, estado = 'pendiente', token_confirmacion = ?, token_expira = ? WHERE ${sinCambios}`,
+        args: [usuario.password, usuario.rol, usuario.tokenConfirmacion, usuario.tokenExpira, ...leido]
+      }
+    ], 'write');
+    return resultados[resultados.length - 1].rowsAffected > 0;
   },
 
   // Vuelta atrás de la renovación de un enlace caducado: solo restaura si el enlace sigue siendo
@@ -498,16 +521,6 @@ module.exports = {
     await consultar('DELETE FROM perfil_ciudades WHERE perfil_id = ?', [perfilId]);
     await insertarVarios('perfil_ciudades', ['perfil_id', 'ciudad_id'],
       ciudadIds.map((id) => [perfilId, id]));
-  },
-
-  // Borra el perfil y sus listas (al reactivar una cuenta eliminada, D-17)
-  borrarPerfilDeUsuario: async (usuarioId) => {
-    const perfil = await buscarUno('SELECT id FROM perfiles WHERE usuario_id = ?', [usuarioId]);
-    if (!perfil) return;
-    await consultar('DELETE FROM servicios WHERE perfil_id = ?', [perfil.id]);
-    await consultar('DELETE FROM perfil_sectores WHERE perfil_id = ?', [perfil.id]);
-    await consultar('DELETE FROM perfil_ciudades WHERE perfil_id = ?', [perfil.id]);
-    await consultar('DELETE FROM perfiles WHERE id = ?', [perfil.id]);
   },
 
   // --- Servicios ---
@@ -695,10 +708,6 @@ module.exports = {
 
   borrarLogo: async (usuarioId) => {
     await consultar("DELETE FROM imagenes WHERE usuario_id = ? AND tipo = 'logo'", [usuarioId]);
-  },
-
-  borrarImagenesDeUsuario: async (usuarioId) => {
-    await consultar('DELETE FROM imagenes WHERE usuario_id = ?', [usuarioId]);
   },
 
   // Solo para las pruebas: vacía los datos (las ciudades son un catálogo fijo)

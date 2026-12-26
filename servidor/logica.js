@@ -480,14 +480,11 @@ const logica = {
     if (existe) {
       // Si la cuenta ha cambiado desde que se leyó (su dueño ha entrado con Google o ha llegado
       // otro registro), no se toca nada
-      if (!await datos.reactivar(existe.id, datosCuenta, existe)) {
-        throw new Error('El usuario ya existe');
-      }
-      // D-17: la cuenta vuelve a empezar de cero, sin el perfil ni las imágenes de antes.
+      // D-17: una cuenta eliminada vuelve a empezar de cero, sin el perfil ni las imágenes de antes.
       // Una cuenta pendiente no tiene ni perfil ni imágenes, así que no hay nada que borrar
-      if (!pendienteCaducada) {
-        await datos.borrarPerfilDeUsuario(existe.id);
-        await datos.borrarImagenesDeUsuario(existe.id);
+      const cambios = { ...datosCuenta, borrarDatosAnteriores: !pendienteCaducada };
+      if (!await datos.reactivar(existe.id, cambios, existe)) {
+        throw new Error('El usuario ya existe');
       }
     } else {
       await datos.guardar(datosCuenta);
@@ -632,12 +629,11 @@ const logica = {
         password: await passwordInutilizable(),
         rol,
         tokenConfirmacion: null,
-        tokenExpira: null
+        tokenExpira: null,
+        borrarDatosAnteriores: true
       }, usuario);
       // Si la cuenta ha cambiado desde que se leyó, no se borra nada y decide vincularGoogle
       if (reactivada) {
-        await datos.borrarPerfilDeUsuario(usuario.id);
-        await datos.borrarImagenesDeUsuario(usuario.id);
         console.log(`[google] Cuenta ${usuario.email} reactivada con Google`);
       }
     }
