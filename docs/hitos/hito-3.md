@@ -370,6 +370,66 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 
 Fallos que encontró seguridad y tarea 3.9 si hizo falta (vuelta, fallo y arreglo):
 
+## Cosas que comprobar a mano
+
+Lista para Jesús, al final del hito. Reúne todo lo que las pruebas automáticas no cubren. El orquestador añade lo de cada tarea al cerrarla; lo de las tareas 3.4 a 3.8 es provisional, sacado de sus criterios, y se concreta entonces.
+
+**Antes de empezar**
+- Usa una base de pruebas: si `.env` tiene `TURSO_DATABASE_URL`, `npm start` usa la base real. Quita o comenta esa línea y pon en `DB_PATH` un archivo nuevo.
+- En local también se aplica el límite de 5 registros por hora (3.3). Si lo agotas, espera una hora o empieza con otro archivo en `DB_PATH`. Deja la prueba del límite para el final.
+- Con Google solo entran las cuentas añadidas como usuarios de prueba (D-34).
+
+### En local, antes de subir el hito
+
+**Cuentas y tipos (3.1, 3.1.1 y 3.1.2)**
+- [ ] Crear una cuenta de cliente y otra de profesional con correo: llega el correo, el enlace la confirma y cada una entra en su panel.
+- [ ] Intentar crear una cuenta sin elegir tipo: no deja y lo avisa.
+- [ ] Pulsar «Continuar con Google» sin elegir tipo: no deja y lo avisa.
+- [ ] Entrar con Google como cliente y como profesional: cada cuenta nueva llega a su panel.
+- [ ] Entrar con Google con un correo ya activo del otro tipo: sale «Este correo ya está registrado como…» y la cuenta no cambia.
+- [ ] Abrir con sesión de cliente `/dashboard.html` y `/admin.html`, y con sesión de profesional `/cliente.html`: cada uno vuelve a su panel.
+- [ ] Mirar la barra del buscador y de una ficha sin sesión («Acceder») y con sesión de cliente: el botón lleva a su panel.
+- [ ] Entrar como administrador: su panel funciona como antes y la lista incluye a los clientes.
+
+**Perfil del cliente (3.2)**
+- [ ] Con el perfil vacío, la pantalla dice qué falta. Al rellenar nombre, teléfono y ciudad, el aviso desaparece.
+- [ ] Escribir una ciudad sin elegirla de la lista: no deja guardar y lo avisa.
+- [ ] Recargar la página: los datos siguen ahí, con el prefijo del teléfono correcto.
+- [ ] Eliminar la cuenta de cliente: pide confirmación y vuelve a la pantalla de acceso. Al registrarse otra vez con el mismo correo, el perfil está vacío.
+- [ ] «Mi perfil» del profesional: añadir y quitar ciudades, y cambiar los prefijos de teléfono y WhatsApp. Debe funcionar igual que antes, porque ahora comparte ese código.
+
+**Pedir un servicio (3.4, provisional)**
+- [ ] «Solicitar» se ve en la ficha sin sesión y como cliente, pero no como profesional ni como administrador. Sin sesión lleva al acceso.
+- [ ] Enviar una solicitud con 3 fotos y otra sin fotos: el profesional recibe el correo.
+- [ ] Con el perfil incompleto no deja enviarla. Si el profesional no trabaja en la ciudad del cliente, avisa pero lo permite.
+- [ ] La sexta solicitud del día se rechaza y se explica el motivo.
+
+**Presupuestos, fechas y listados (3.5, 3.6 y 3.7, provisional)**
+- [ ] Llevar hasta Terminada una solicitud de cada tipo de precio, y comprobar los importes u horquillas en los dos lados.
+- [ ] Un rechazo del profesional, un rechazo del cliente y una cancelación de cada uno, con motivo y sin él.
+- [ ] Cambiar las fechas de una solicitud confirmada.
+- [ ] En cada cambio llega un correo al otro participante, con un texto que se entiende.
+- [ ] Las dos listas filtran por estado y ponen primero la última novedad. En el detalle solo salen los botones que tocan.
+- [ ] Copiar la dirección de una solicitud y abrirla con otra cuenta: no se ve.
+
+**Servicios y cuentas que desaparecen (3.8, provisional)**
+- [ ] Borrar un servicio con una solicitud pendiente: desaparece y el cliente recibe un correo.
+- [ ] Eliminar una cuenta con solicitudes abiertas: se cancelan, el otro recibe un correo y ve «Cliente eliminado» o «Profesional eliminado».
+
+**General**
+- [ ] Repasar las pantallas nuevas en el móvil o con la ventana estrecha.
+
+**Límite de registros (3.3), al final**
+- [ ] Hacer 6 registros seguidos: el sexto muestra el aviso de que esperes, bien colocado en la pantalla. Con el límite agotado, iniciar sesión y buscar siguen funcionando.
+
+### En la web publicada, después de integrar
+- [ ] Las cuentas y las fichas que ya existían siguen funcionando tras el cambio de la base.
+- [ ] Hacer 6 registros seguidos desde tu wifi: el sexto falla. Hacer después uno desde el móvil con datos: funciona. Si también falla, todos los visitantes comparten el límite y hay que revisar cómo se obtiene la IP (D-38).
+- [ ] Repetir un registro con correo, una entrada con Google y una solicitud completa.
+
+### Pendiente de Jesús, aparte de probar
+- [ ] `README.md`, líneas 16 y 44: aún no hablan de los clientes y el orquestador no puede editarlo.
+
 ## Terminado cuando
 - [ ] Todas las tareas están aprobadas, seguridad ha aprobado el hito y `npm test` pasa.
 - [ ] `test/arquitectura.test.js` sigue pasando sin excepciones nuevas.
