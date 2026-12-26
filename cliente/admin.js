@@ -1,12 +1,11 @@
 // Panel de administración: usuarios (RF-07, RF-08, RF-09) y catálogo de sectores (RF-22)
 document.addEventListener('DOMContentLoaded', async () => {
   const token = Rest.sesion.token();
-  const rol = Rest.sesion.rol();
   const mensajeDiv = document.getElementById('mensaje');
   const contenedorUsuarios = document.getElementById('lista-usuarios');
 
-  // Seguridad en el cliente: si no hay token o no es admin, fuera (el servidor también lo comprueba)
-  if (!token || rol !== 'admin') {
+  // Sin token, fuera (el servidor también lo comprueba)
+  if (!token) {
     window.location.href = '/acceso.html';
     return;
   }
@@ -199,6 +198,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       mostrarMensaje(error.message);
       contenedorSectores.innerHTML = '';
     }
+  }
+
+  // Quien no es administrador va a su panel; el rol lo dice el servidor. Si la consulta falla,
+  // la carga de las listas muestra el error
+  const yo = await peticion('GET', '/api/usuarios/me').catch(() => null);
+  if (yo && yo.usuario.rol !== 'admin') {
+    window.location.href = rutaPanel(yo.usuario.rol);
+    return;
   }
 
   cargarUsuarios();

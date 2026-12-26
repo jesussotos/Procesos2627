@@ -1,15 +1,19 @@
-// Botón de la barra en las páginas públicas (buscador y ficha): «Acceso profesionales» sin sesión,
+// Panel de cada tipo de cuenta. Es el único sitio del cliente que lo decide
+const PANELES = { admin: '/admin.html', cliente: '/cliente.html', profesional: '/dashboard.html' };
+const rutaPanel = (rol) => PANELES[rol] || '/acceso.html';
+
+// Botón de la barra en las páginas públicas (buscador y ficha): «Acceder» sin sesión,
 // o un acceso directo al panel propio si hay una sesión válida.
 async function pintarAccesoBarra() {
   const enlace = document.getElementById('acceso-barra');
   if (!enlace) return;
-  enlace.textContent = 'Acceso profesionales';
+  enlace.textContent = 'Acceder';
   enlace.href = '/acceso.html';
   if (!Rest.sesion.token()) return;
   try {
     const { usuario } = await Rest.conSesion('GET', '/api/usuarios/me');
     enlace.textContent = usuario.rol === 'admin' ? 'Administración' : 'Mi perfil';
-    enlace.href = usuario.rol === 'admin' ? '/admin.html' : '/dashboard.html';
+    enlace.href = rutaPanel(usuario.rol);
   } catch (error) {
     // sin conexión o sesión no válida: se queda el acceso normal
   }
@@ -28,7 +32,7 @@ const Contacto = {
   email: (direccion) => `mailto:${direccion}`
 };
 
-if (typeof module !== 'undefined') module.exports = { Contacto };
+if (typeof module !== 'undefined') module.exports = { Contacto, rutaPanel };
 
 // Iniciales de un nombre comercial, para cuando el profesional no tiene logo
 function inicialesDe(nombre) {

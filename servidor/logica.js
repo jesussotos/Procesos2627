@@ -28,6 +28,16 @@ function errorDe(mensaje, status) {
   return error;
 }
 
+// Tipos de cuenta que se pueden pedir al registrarse (D-37): «admin» no está
+const TIPOS_DE_CUENTA = ['cliente', 'profesional'];
+const NOMBRES_DE_ROL = { cliente: 'cliente', profesional: 'profesional', admin: 'administrador' };
+
+function validarTipoDeCuenta(rol) {
+  if (!TIPOS_DE_CUENTA.includes(rol)) {
+    throw errorDe('Elige si eres cliente o profesional', 400);
+  }
+}
+
 const LONGITUD_MAXIMA_SECTOR = 50;
 const MAXIMO_CIUDADES_SUGERIDAS = 10;
 
@@ -439,10 +449,11 @@ const logica = {
   // Registro asíncrono: la cuenta queda pendiente hasta confirmar el correo.
   // RN-11: si el email pertenece a una cuenta eliminada, se reactiva esa misma cuenta.
   // Si pertenece a una cuenta pendiente con el enlace caducado, se renueva esa misma cuenta.
-  registrarUsuario: async (emailRecibido, password, rol = 'profesional') => {
+  registrarUsuario: async (emailRecibido, password, rol) => {
     if (!correo) {
       throw new Error('El servicio de correo no está configurado');
     }
+    validarTipoDeCuenta(rol);
     const email = normalizarEmail(emailRecibido);
     validarCredenciales(email, password);
 
@@ -556,24 +567,28 @@ const logica = {
   // --- Acceso con Google (RF-04, D-34) ---
 
   // URL de Google a la que se manda al usuario al pulsar «Continuar con Google»
-  urlAccesoGoogle: (estado) => {
+  urlAccesoGoogle: (estado, rol) => {
     if (!google) {
       throw errorDe('El acceso con Google no está disponible en este momento', 503);
     }
+    validarTipoDeCuenta(rol);
     return google.urlAutorizacion(estado);
   },
 
-  // Vuelta de Google con el código de autorización. Casos según el email verificado de Google:
-  // - Cuenta ya vinculada o cuenta activa con ese email: se vincula y conserva su contraseña.
-  // - Cuenta pendiente con ese email: se vincula, queda activa y su contraseña se anula
-  //   (quien la registró no confirmó el correo) y el enlace de confirmación deja de servir.
-  // - Cuenta eliminada: se reactiva desde cero, sin el perfil ni las imágenes de antes (RN-11, D-17).
-  // - Email nuevo: se crea un profesional activo, sin contraseña utilizable.
-  // En todos los casos se entrega el mismo JWT que con usuario y contraseña.
-  entrarConGoogle: async (codigo) => {
+  // Vuelta de Google con el código de autorización y el tipo de cuenta elegido (D-37).
+  // Casos según el email verificado de Google:
+  // - Cuenta activa (ya vinculada o con ese email) del tipo elegido: se vincula y conserva su contraseña.
+  // - Cuenta activa de otro tipo: se rechaza (409) sin cambiar nada.
+  // - Cuenta pendiente con ese email: se vincula, queda activa con el tipo elegido y su contraseña se
+  //   anula (quien la registró no confirmó el correo) y el enlace de confirmación deja de servir.
+  // - Cuenta eliminada: se reactiva desde cero con el tipo elegido, sin el perfil ni las imágenes de antes (RN-11, D-17).
+  // - Email nuevo: se crea una cuenta activa del tipo elegido, sin contraseña utilizable.
+  // Si se entra, se entrega el mismo JWT que con usuario y contraseña.
+  entrarConGoogle: async (codigo, rol) => {
     if (!google) {
       throw errorDe('El acceso con Google no está disponible en este momento', 503);
     }
+    validarTipoDeCuenta(rol);
     if (!codigo) {
       throw errorDe('Google no ha devuelto el código de acceso', 400);
     }
@@ -600,7 +615,7 @@ const logica = {
       const nuevo = await datos.guardar({
         email,
         password: await passwordInutilizable(),
-        rol: 'profesional',
+        rol,
         estado: 'activo',
         googleId
       });
@@ -613,7 +628,7 @@ const logica = {
       await datos.borrarImagenesDeUsuario(usuario.id);
       await datos.reactivar(usuario.id, {
         password: await passwordInutilizable(),
-        rol: 'profesional',
+        rol,
         tokenConfirmacion: null,
         tokenExpira: null
       });
@@ -622,9 +637,18 @@ const logica = {
     // Cuenta no activa: quien la registró no demostró ser dueño del correo, así que su
     // contraseña se anula. Es la propia escritura la que decide según el estado de la fila en ese
     // momento: si ya está activa se conserva, si no (aunque haya cambiado entre medias) se anula.
-    await datos.vincularGoogle(usuario.id, googleId, await passwordInutilizable());
+    // Por lo mismo, el tipo de una cuenta activa lo comprueba la escritura: puede haberse activado
+    // con otro tipo después de la lectura
+    const vinculada = await datos.vincularGoogle(usuario.id, googleId, await passwordInutilizable(), rol);
 
     usuario = await datos.buscarPorId(usuario.id);
+    if (!vinculada) {
+      // La fila puede haber desaparecido o vuelto a cambiar: entonces no hay tipo que nombrar
+      if (!usuario || usuario.rol === rol) {
+        throw errorDe('No se pudo completar el acceso con Google. Inténtalo de nuevo', 409);
+      }
+      throw errorDe(`Este correo ya está registrado como ${NOMBRES_DE_ROL[usuario.rol]}`, 409);
+    }
     return emitirSesion(usuario);
   },
 

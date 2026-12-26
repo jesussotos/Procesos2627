@@ -326,13 +326,15 @@ module.exports = {
   },
 
   // RF-04: vincula la cuenta de Google y la deja activa (Google ya ha verificado el correo).
-  // Un solo UPDATE: si la fila no está activa en el momento de escribir, su contraseña se
-  // sustituye por passwordSiNoActiva; si ya lo está, se conserva. Así no depende de una lectura previa.
-  vincularGoogle: async (id, googleId, passwordSiNoActiva) => {
-    await consultar(
-      "UPDATE usuarios SET google_id = ?, password = CASE WHEN estado = 'activo' THEN password ELSE ? END, estado = 'activo', token_confirmacion = NULL, token_expira = NULL WHERE id = ?",
-      [googleId, passwordSiNoActiva, id]
+  // Un solo UPDATE: si la fila no está activa en el momento de escribir, toma el rol pedido y su
+  // contraseña se sustituye por passwordSiNoActiva; si ya lo está, conserva la contraseña y solo se
+  // vincula si su rol es ese (D-37). Así no depende de una lectura previa. Devuelve true si vinculó.
+  vincularGoogle: async (id, googleId, passwordSiNoActiva, rol) => {
+    const resultado = await consultar(
+      "UPDATE usuarios SET google_id = ?, rol = ?, password = CASE WHEN estado = 'activo' THEN password ELSE ? END, estado = 'activo', token_confirmacion = NULL, token_expira = NULL WHERE id = ? AND (estado <> 'activo' OR rol = ?)",
+      [googleId, rol, passwordSiNoActiva, id, rol]
     );
+    return resultado.rowsAffected > 0;
   },
 
   buscarPorTokenConfirmacion: async (token) => {

@@ -387,6 +387,12 @@ textarea:focus {
 .estado-eliminado,
 .estado-desactivado { color: var(--tenue); }
 
+/* Página del cliente (cliente.html) */
+.cliente-cuerpo {
+  padding-top: 32px;
+  padding-bottom: 96px;
+}
+
 @media (max-width: 760px) {
   .contenedor {
     padding: 0 16px;

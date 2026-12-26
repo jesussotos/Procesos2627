@@ -729,8 +729,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   try {
     const yo = await peticion('GET', '/api/usuarios/me');
-    if (yo.usuario.rol === 'admin') {
-      window.location.href = '/admin.html';
+    if (yo.usuario.rol !== 'profesional') {
+      window.location.href = rutaPanel(yo.usuario.rol);
       return;
     }
     userInfo.textContent = yo.usuario.email;

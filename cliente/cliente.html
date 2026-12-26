@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mi perfil · Oficios</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&display=swap">
+  <link rel="stylesheet" href="css/base.css">
+</head>
+<body>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="/cliente.html">Oficios</a>
+      <div class="barra-sesion">
+        <span id="user-info">Comprobando sesión...</span>
+        <button id="btn-logout" class="boton-texto" type="button">Cerrar sesión</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="banda">
+    <div class="contenedor">
+      <div>
+        <h1 class="titulo">Mi perfil</h1>
+        <p class="subtitulo">Tu cuenta de cliente.</p>
+      </div>
+    </div>
+  </section>
+
+  <main class="contenedor cliente-cuerpo">
+    <div id="mensaje" class="alert" role="status"></div>
+    <section class="panel">
+      <p>Ya puedes <a href="/">buscar profesionales</a> en tu ciudad.</p>
+    </section>
+  </main>
+
+  <script src="rest.js"></script>
+  <script src="publico.js"></script>
+  <script src="cliente.js"></script>
+</body>
+</html>

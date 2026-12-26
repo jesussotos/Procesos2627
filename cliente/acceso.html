@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Acceso profesionales · Oficios</title>
+  <title>Acceso · Oficios</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Roboto:wght@500&display=swap">
@@ -40,12 +40,17 @@
 
         <!-- Iniciar sesión / crear cuenta -->
         <div id="auth-container">
-          <h2>Tu cuenta de profesional</h2>
-          <p class="intro">Entra para gestionar tu ficha o crea una cuenta nueva.</p>
+          <h2>Tu cuenta</h2>
+          <p class="intro">Entra o crea una cuenta nueva, como cliente o como profesional.</p>
 
           <!-- RF-04: con Google no hace falta contraseña ni confirmar el correo.
                Botón según las directrices de marca de Google: «G» oficial a color y tema claro (D-34) -->
-          <a class="btn btn-google" href="/api/oauth/google">
+          <fieldset class="tipo-cuenta">
+            <legend>Para continuar con Google, elige tu tipo de cuenta</legend>
+            <label><input type="radio" name="tipo-google" value="cliente">Soy cliente</label>
+            <label><input type="radio" name="tipo-google" value="profesional">Soy profesional</label>
+          </fieldset>
+          <a class="btn btn-google" id="btn-google" href="/api/oauth/google">
             <svg class="logo-google" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
               <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
               <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
@@ -76,6 +81,11 @@
           </form>
 
           <form id="form-registro" class="form-panel">
+            <fieldset class="tipo-cuenta">
+              <legend>Tipo de cuenta</legend>
+              <label><input type="radio" name="tipo-registro" value="cliente" required>Soy cliente</label>
+              <label><input type="radio" name="tipo-registro" value="profesional" required>Soy profesional</label>
+            </fieldset>
             <div class="form-group">
               <label for="reg-email">Correo electrónico</label>
               <input type="email" id="reg-email" autocomplete="email" required>
@@ -93,7 +103,7 @@
         <div id="session-container" class="acceso-sesion" style="display: none;">
           <h2>Ya has iniciado sesión</h2>
           <p id="user-info" class="ayuda">Sesión activa</p>
-          <a id="ir-panel" class="btn btn-primary" href="/dashboard.html">Ir a mi panel</a>
+          <a id="ir-panel" class="btn btn-primary" href="#">Ir a mi panel</a>
           <button id="btn-logout" class="btn btn-secondary" type="button">Cerrar sesión</button>
         </div>
 

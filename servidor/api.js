@@ -79,9 +79,8 @@ const requerirRol = (rolRequerido) => {
 
 app.post('/api/usuarios/registro', async (req, res) => {
   try {
-    // El rol no se acepta del cliente: quien se registra es siempre profesional
-    const { email, password } = req.body;
-    const nuevoUsuario = await logica.registrarUsuario(email, password);
+    const { email, password, rol } = req.body;
+    const nuevoUsuario = await logica.registrarUsuario(email, password, rol);
     res.status(201).json(nuevoUsuario);
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -132,11 +131,13 @@ function volverConErrorGoogle(res, motivo) {
   res.redirect(`/acceso.html?google=error&motivo=${encodeURIComponent(motivo)}`);
 }
 
-// «Continuar con Google»: manda al usuario a Google
+// «Continuar con Google»: manda al usuario a Google. El tipo de cuenta elegido viaja dentro del
+// state (<aleatorio>.<rol>), así que tampoco se puede cambiar sin que deje de coincidir con la cookie
 app.get('/api/oauth/google', (req, res) => {
   try {
-    const estado = crypto.randomBytes(16).toString('hex');
-    const url = logica.urlAccesoGoogle(estado);
+    const { rol } = req.query;
+    const estado = `${crypto.randomBytes(16).toString('hex')}.${rol}`;
+    const url = logica.urlAccesoGoogle(estado, rol);
     res.cookie(COOKIE_ESTADO, estado, { ...OPCIONES_COOKIE_ESTADO, maxAge: 10 * 60 * 1000 });
     res.redirect(url);
   } catch (error) {
@@ -160,7 +161,7 @@ app.get('/api/oauth/google/retorno', async (req, res) => {
     return volverConErrorGoogle(res, 'La solicitud de acceso con Google ha caducado. Inténtalo de nuevo');
   }
   try {
-    const sesion = await logica.entrarConGoogle(code);
+    const sesion = await logica.entrarConGoogle(code, state.split('.')[1]);
     res.redirect(`/acceso.html#google=${encodeURIComponent(sesion.token)}`);
   } catch (err) {
     volverConErrorGoogle(res, err.message);

@@ -80,6 +80,35 @@
   gap: 16px;
 }
 
+/* Selector «Soy cliente / Soy profesional» (D-37) */
+.tipo-cuenta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  border: none;
+}
+
+.tipo-cuenta legend {
+  margin-bottom: 6px;
+  font-size: 0.8125rem;
+  color: var(--grafito);
+}
+
+.tipo-cuenta label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.tipo-cuenta input {
+  accent-color: var(--pino);
+}
+
+.acceso-formulario > div > .tipo-cuenta {
+  margin-bottom: 12px;
+}
+
 /* Acceso con Google (RF-04): tema claro de las directrices de marca de Google (D-34).
    Fondo blanco, borde de 1 px #747775, texto #1F1F1F, «G» a color sin modificar y
    12 px antes de la G, 10 px entre la G y el texto y 12 px después. Roboto en lugar de

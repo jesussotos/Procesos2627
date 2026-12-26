@@ -27,7 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
       authContainer.style.display = 'none';
       sessionContainer.style.display = 'flex';
       userInfo.textContent = `Has entrado como ${data.usuario.email}.`;
-      document.getElementById('ir-panel').href = data.usuario.rol === 'admin' ? '/admin.html' : '/dashboard.html';
+      document.getElementById('ir-panel').href = rutaPanel(data.usuario.rol);
     } catch (error) {
       if (error.status) {
         // El servidor rechazó la sesión
@@ -57,11 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
         
         // Redirección automática según el rol
         setTimeout(() => {
-          if (data.usuario.rol === 'admin') {
-            window.location.href = '/admin.html'; // Te manda al panel de administrador
-          } else {
-            window.location.href = '/dashboard.html'; // Te manda a la vista normal
-          }
+          window.location.href = rutaPanel(data.usuario.rol);
         }, 500);
       } catch (error) {
         mostrarMensaje(error.datos !== undefined
@@ -77,9 +73,10 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       const email = document.getElementById('reg-email').value;
       const password = document.getElementById('reg-password').value;
+      const rol = formRegistro.querySelector('input[name="tipo-registro"]:checked')?.value;
 
       try {
-        await Rest.publico('POST', '/api/usuarios/registro', { email, password });
+        await Rest.publico('POST', '/api/usuarios/registro', { email, password, rol });
 
         formRegistro.reset();
         
@@ -99,6 +96,20 @@ document.addEventListener('DOMContentLoaded', () => {
           ? ((error.datos && error.datos.error) || 'Error al registrar el usuario')
           : 'Error al conectar con el servidor');
       }
+    });
+  }
+
+  // «Continuar con Google»: el tipo de cuenta elegido va en la dirección (D-37)
+  const btnGoogle = document.getElementById('btn-google');
+  if (btnGoogle) {
+    btnGoogle.addEventListener('click', (e) => {
+      e.preventDefault();
+      const elegido = document.querySelector('input[name="tipo-google"]:checked');
+      if (!elegido) {
+        mostrarMensaje('Elige si eres cliente o profesional');
+        return;
+      }
+      window.location.href = `/api/oauth/google?rol=${encodeURIComponent(elegido.value)}`;
     });
   }
 
@@ -126,7 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const { usuario } = await Rest.conSesion('GET', '/api/usuarios/me');
       Rest.sesion.guardar(token, usuario.rol);
-      window.location.href = usuario.rol === 'admin' ? '/admin.html' : '/dashboard.html';
+      window.location.href = rutaPanel(usuario.rol);
     } catch (error) {
       Rest.sesion.cerrar();
       mostrarMensaje('No se pudo completar el acceso con Google. Inténtalo de nuevo');
