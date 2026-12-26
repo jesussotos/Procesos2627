@@ -17,12 +17,12 @@ Para gastar menos sin perder control donde un fallo sale caro, no todas las tare
 
 | Bucle | Tareas | Agentes |
 |---|---|---|
-| **Completo** | 3.1, 3.1.1, 3.1.2, 3.4, 3.7 y 3.8 | tester → programador → revisor en Opus |
-| **Ligero** | 3.2, 3.3, 3.5 y 3.6 | tester → programador → revisor en Sonnet |
+| **Completo** | 3.1, 3.1.1, 3.1.2, 3.4, 3.5, 3.7 y 3.8 | tester → programador → revisor en Opus |
+| **Ligero** | 3.2, 3.3 y 3.6 | tester → programador → revisor en Sonnet |
 
 **Seguridad entra una sola vez, al final del hito**, no en cada tarea:
 1. Cuando las 10 tareas estén aprobadas por el revisor, el orquestador lanza a seguridad sobre todos los cambios del hito, desde el commit en que empezó la rama `hito-3` (`git merge-base main hito-3`).
-2. Le pasa las reglas comunes y los criterios de las tareas 3.1, 3.1.1, 3.1.2, 3.4, 3.7 y 3.8, que son las sensibles, aunque puede señalar cualquier tarea.
+2. Le pasa las reglas comunes y los criterios de las tareas 3.1, 3.1.1, 3.1.2, 3.4, 3.5, 3.7 y 3.8, que son las sensibles, aunque puede señalar cualquier tarea.
 3. Si devuelve fallos graves, el orquestador los corrige como una tarea más, **3.9**, con tester, programador y revisor en Opus. Después seguridad vuelve a revisar solo esos cambios. Máximo 3 vueltas, como el resto.
 4. El hito no está terminado hasta que seguridad lo aprueba.
 
@@ -328,22 +328,22 @@ Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
 **Correo:** `enviarNuevaSolicitud(email, { servicio, ciudad })`, al correo de acceso del profesional: título del servicio, ciudad y enlace a su panel, sin teléfono ni dirección del cliente. El texto del usuario se escapa en el HTML. Si falla, la solicitud se guarda y el fallo queda en el log.
 
 ### Notas para la tarea 3.5
-- La interfaz está **sin proponer ni aprobar**. Hay 745 pruebas y pasan todas.
+- La interfaz está **aprobada**, en la sección de la 3.5. Falta que Jesús diga cuándo lanzarla. Hay 745 pruebas y pasan todas.
 - `datos.crearSolicitud` enseña a guardar un cambio y su historial todo o nada: un `batch` en el que cada sentencia exige `changes() = 1`.
 - `responderError` (`api.js`) da los errores previstos con su código y un 500 genérico para los demás. En `correo.js`, `enviar` y `escaparHtml` sirven para los correos nuevos.
 - El precio por unidad sale de la copia de la solicitud, no del servicio.
 - La pantalla de una solicitud no existe todavía.
 
 ## Tarea 3.5: presupuesto, aceptación y rechazos
-- **Sensible:** no
-- **Bucle:** ligero
-- **Estado:** pendiente
+- **Sensible:** sí (muestra el teléfono y la dirección del cliente; cambiado por Jesús el 2026-12-26)
+- **Bucle:** completo (cambiado por Jesús el 2026-12-26)
+- **Estado:** pendiente, con la interfaz aprobada. Jesús pidió no lanzarla todavía
 
 Criterios de aceptación:
 - [ ] Con la solicitud Pendiente, el profesional da el precio según el tipo del servicio que se pidió:
   - **Por hora:** una horquilla de euros, mínimo y máximo. Tanto el profesional como el cliente ven que **no es un precio cerrado**.
-  - **Por unidad:** una horquilla de unidades. La web calcula el importe mínimo y máximo con el precio por unidad del servicio.
-  - **Fijo, desde y a consultar:** un importe cerrado.
+  - **Por unidad:** una horquilla de unidades. La web calcula el importe mínimo y máximo con el precio por unidad del servicio. Las unidades admiten hasta dos decimales (aclarado por Jesús el 2026-12-26).
+  - **Fijo, desde, a consultar y presupuesto cerrado:** un importe cerrado (el último, aclarado por Jesús el 2026-12-26).
 - [ ] En las horquillas, el mínimo puede ser igual al máximo, pero no mayor. Los importes y las cantidades son positivos.
 - [ ] En cada presupuesto el profesional marca si lleva IVA.
 - [ ] Al dar el precio, la solicitud pasa a Presupuestada.
@@ -353,6 +353,35 @@ Criterios de aceptación:
 - [ ] Cada uno de estos cambios envía un correo al otro participante.
 
 Fallos que encontraron el revisor y seguridad (vuelta, agente, fallo y arreglo):
+
+### Interfaz aprobada por Jesús (2026-12-26)
+Las notas para empezar están al final de la 3.4. Lo que no esté aquí se decide al lanzar la tarea.
+
+**Pantalla nueva: `solicitud.html?id=ID`**
+- Detalle de una solicitud: servicio, descripción, dirección, ciudad, fotos, precio, estado y motivo. El profesional ve además el nombre y el teléfono del cliente.
+- Cada participante ve solo los botones que le permite el estado. Los correos enlazan aquí.
+- Las listas siguen siendo de la 3.7, que reutiliza este detalle. La 3.6 le añade sus acciones.
+
+**Rutas, con sesión y solo para los dos participantes**
+- `GET /api/solicitudes/:id`: el detalle y las acciones permitidas. No cambia nada.
+- `POST /api/solicitudes/:id/presupuesto`, profesional: Pendiente → Presupuestada.
+- `POST /api/solicitudes/:id/aceptar`, cliente: Presupuestada → Aceptada.
+- `POST /api/solicitudes/:id/rechazar`: el profesional, Pendiente → Rechazada por el profesional; el cliente, Presupuestada → Rechazada por el cliente.
+- `POST /api/solicitudes/:id/cancelar`, cliente: Pendiente → Cancelada. La 3.6 la amplía a los demás estados.
+- Errores: 400 datos no válidos; 401 sin sesión; 403 acción del otro participante; 404 la solicitud no existe o no es tuya, sin distinguirlo; 409 el estado ya no lo permite.
+
+**Precio**
+- Por hora: mínimo y máximo en euros, con el aviso «No es un precio cerrado» para los dos.
+- Por unidad: mínimo y máximo de unidades, con hasta dos decimales. El servidor calcula los importes con el precio por unidad copiado en la solicitud, no con el del servicio actual.
+- Fijo, desde, a consultar y presupuesto cerrado: un solo importe.
+- IVA: el profesional marca si va incluido o no, sin opción por defecto.
+- Motivo de rechazos y cancelaciones: opcional, hasta 500 caracteres.
+
+**Base de datos y correos**
+- `solicitudes` gana columnas para el precio, las unidades, el IVA, el motivo, y quién canceló y en qué estado. La migración tiene que funcionar sobre una base que ya tenga la tabla de la 3.4.
+- Cada cambio y su historial se guardan a la vez, y solo si la solicitud sigue en el estado esperado: si los dos actúan al mismo tiempo, vale el primero y el otro recibe un 409.
+- El otro participante recibe un correo en cada cambio, sin precio, motivo ni datos personales, con un enlace a la solicitud. Si falla, el cambio se conserva y queda en el log.
+- Al hacerla, cambiar también el enlace del correo de nueva solicitud (3.4), que hoy va al panel, y anotar la decisión en `docs/decisiones.md`.
 
 ## Tarea 3.6: confirmar, cambiar fechas, cancelar y terminar
 - **Sensible:** no
